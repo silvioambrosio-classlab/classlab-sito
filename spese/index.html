@@ -282,6 +282,8 @@ function vistaNuova() {
     : `<div class="box">${c ? '' : '<p class="small muted" style="margin-top:0">È la tua prima richiesta: inserisci il conto su cui ricevere il rimborso. Lo salviamo per le prossime volte (lo vedono solo gli organizzatori).</p>'}
       ${campiConto()}</div>`}
 
+  <div class="info warn" id="originali"><b>📌 Scontrini originali:</b> dopo l'invio consegna gli scontrini e le fatture originali (cartacei) a un organizzatore. La foto serve a controllare la richiesta, ma per la contabilità dell'associazione serve l'originale: senza, la spesa potrebbe non essere rimborsata.</div>
+
   <h2 class="sez">Dichiarazioni</h2>
   <div class="box" id="dich"></div>
   <div id="avvisi"></div>
@@ -400,6 +402,7 @@ async function invia() {
     const r = await call('invia', richiesta());
     finestra(`<h3 style="color:var(--ok)">✓ Richiesta ${esc(r.codice)} inviata</h3>
       <p>Totale <b>${L.euro(r.totale)}</b>. Gli organizzatori la controlleranno e riceverai un'email quando sarà approvata e quando partirà il bonifico.</p>
+      <div class="info warn small">📌 Ricorda di <b>consegnare gli scontrini originali</b> a un organizzatore.</div>
       <div class="azioni"><button class="btn prim" onclick="chiudi();S.tab='mie';disegna()">Vedi le mie richieste</button></div>`);
     S.voci = []; S.dich = {}; S.modConto = false; S.conto.iban = '';
     await ricarica();
