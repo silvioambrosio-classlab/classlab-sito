@@ -28,11 +28,11 @@
   //  1. meno giornate possibili nella stessa scuola;
   //  2. meno operatori possibili;
   //  3. al massimo 3 interventi (classi) per operatore al giorno;
-  //  4. orari e giorni indicati dalle scuole; un kit per esperimento.
+  //  4. orari e giorni indicati dalle scuole.
+  // (Il vincolo "un kit per esperimento" è stato tolto il 29/11/2026, scelta di Silvio.)
   var MAX_INTERVENTI = 3;
   var PARAMETRI = {
     turniGiorno: 3,          // turni da 2 ore in una giornata, se la scuola non indica orari (8–14)
-    kitUnico: true,          // un kit per esperimento: nello stesso turno nessun laboratorio ripetuto
     periodo: { dal: "", al: "" }, // periodo della campagna (solo per gli avvisi)
     chiusure: [],            // date di chiusura delle scuole (oltre alle feste nazionali), "AAAA-MM-GG"
     tentativi: 300           // ricerche casuali del pianificatore (più = migliore, più lento)
@@ -119,9 +119,9 @@
   }
   function normalizza(s) {
     return String(s || "").toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // via gli accenti
-      .replace(/[\u2018\u2019\u00b4`]/g, "'")
-      .replace(/[\u2013\u2014]/g, "-")
+      .normalize("NFD").replace(/[̀-ͯ]/g, "") // via gli accenti
+      .replace(/[‘’´`]/g, "'")
+      .replace(/[–—]/g, "-")
       .replace(/\s+/g, " ").trim();
   }
   function minuti(h, m) { h = +h; m = m ? +m : 0; if (h < 7 && h > 0) h += 12; return h * 60 + m; } // "2-4" del pomeriggio = 14-16
@@ -605,13 +605,6 @@
   // generatore pseudo-casuale riproducibile (stessi dati → stessa proposta)
   function rng(seme) { var s = seme >>> 0 || 1; return function () { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
-  /** Laboratori che occupano un kit (per il controllo "un kit per esperimento"). */
-  function kitDi(c) {
-    if (!c || c.consiglio === "Sì") return []; // li sceglie il team: nessun vincolo noto
-    if (c.percorso === "Fisica") return c.lab1 ? ["F:" + c.lab1] : [];
-    return c.labs.slice(0, 3).filter(function (l, i, a) { return a.indexOf(l) === i; }); // un laboratorio scelto due volte = un kit
-  }
-
   /**
    * Persone necessarie per una scuola in un giorno. Ogni classe è seguita da una coppia (unità operativa);
    * ogni persona fa al massimo 3 interventi al giorno, e le persone si possono dare il cambio:
@@ -666,37 +659,29 @@
     });
 
     // occupazione esistente: date accettate prima (con turno) + "Data prevista" del foglio (senza turno)
-    // occ.giorno[d] = classi; occ.scuole[d][codice] = [n classi per turno];
-    // occ.kit[d][turno] = {laboratorio: n}: il turno k di scuole diverse cade più o meno alla stessa ora
-    // (le scuole iniziano tutte la mattina), quindi un kit non si usa due volte nello stesso turno.
-    var base = { giorno: {}, scuole: {}, kit: {} };
+    // occ.giorno[d] = classi; occ.scuole[d][codice] = [n classi per turno]
+    var base = { giorno: {}, scuole: {} };
     function turniScuola(occ, d, codice) {
       var sc = occ.scuole[d] = occ.scuole[d] || {};
       return sc[codice] = sc[codice] || [];
     }
-    function kitTurno(occ, d, k) {
-      var g = occ.kit[d] = occ.kit[d] || {};
-      return g[k] = g[k] || {};
-    }
-    function occupa(occ, d, codice, turno, c) {
+    function occupa(occ, d, codice, turno) {
       occ.giorno[d] = (occ.giorno[d] || 0) + 1;
       var t = turniScuola(occ, d, codice);
       while (t.length <= turno) t.push(0);
       t[turno]++;
-      var kk = kitTurno(occ, d, turno);
-      kitDi(c).forEach(function (l) { kk[l] = (kk[l] || 0) + 1; });
     }
     var indice = {};
     tutte.forEach(function (r) { r.classi.forEach(function (c) { indice[c.chiave] = { c: c, r: r }; }); });
     Object.keys(fissate).forEach(function (ch) {
       var f = fissate[ch], x = indice[ch];
-      if (f && f.data && x) occupa(base, f.data, x.r.codice, f.turno || 0, x.c);
+      if (f && f.data && x) occupa(base, f.data, x.r.codice, f.turno || 0);
     });
     tutte.forEach(function (r) {
       r.classi.forEach(function (c) {
         if (c.dataPrevista && !fissate[c.chiave] && STATI_ESCLUSI_CLASSE.indexOf(c.stato) < 0) {
           var t = turniScuola(base, c.dataPrevista, r.codice);
-          occupa(base, c.dataPrevista, r.codice, t.length, c); // orario ignoto: occupa il turno dopo
+          occupa(base, c.dataPrevista, r.codice, t.length); // orario ignoto: occupa il turno dopo
         }
       });
     });
@@ -740,13 +725,7 @@
     function clona(o) {
       var c2 = function (obj, f) { return Object.keys(obj).reduce(function (a, k) { a[k] = f(obj[k]); return a; }, {}); };
       return { giorno: Object.assign({}, o.giorno),
-        scuole: c2(o.scuole, function (sc) { return c2(sc, function (t) { return t.slice(); }); }),
-        kit: c2(o.kit, function (g) { return c2(g, function (k) { return Object.assign({}, k); }); }) };
-    }
-    function kitLibero(occ, d, k, c) {
-      if (!P.kitUnico) return true;
-      var kk = (occ.kit[d] || {})[k] || {};
-      return !kitDi(c).some(function (l) { return kk[l]; });
+        scuole: c2(o.scuole, function (sc) { return c2(sc, function (t) { return t.slice(); }); }) };
     }
 
     /**
@@ -754,7 +733,7 @@
      * T = turni da 2 ore possibili quel giorno; "op" = coppie al lavoro nello stesso turno.
      * Si parte dal minimo (classi / T) e si sale solo se serve; prima in linea, poi in parallelo.
      * Le persone si contano con persone(): coppie × 2, con il limite di 3 interventi a testa.
-     * Le classi che non entrano (kit) restano per un'altra giornata.
+     * Le classi che non entrano restano per un'altra giornata.
      */
     function provaGiorno(occ, lav, d, rimaste) {
       var T = turniMax(lav.v, d, P);
@@ -772,15 +751,9 @@
         for (var giro = 0; giro < op && restano.length && capienza > 0; giro++) {
           for (var k = 0; k < T && restano.length && capienza > 0; k++) {
             if (turni[k] > giro) continue;
-            for (var i = 0; i < restano.length; i++) {
-              if (kitLibero(tmp, d, k, restano[i])) {
-                occupa(tmp, d, lav.r.codice, k, restano[i]);
-                messe.push({ c: restano[i], k: k });
-                restano.splice(i, 1);
-                capienza--;
-                break;
-              }
-            }
+            occupa(tmp, d, lav.r.codice, k);
+            messe.push({ c: restano.shift(), k: k });
+            capienza--;
           }
         }
         if (!meglio || messe.length > meglio.messe.length) meglio = { messe: messe, occ: tmp, restano: restano, op: op };
@@ -830,7 +803,7 @@
           migliore.p.messe.forEach(function (m) { ass.push({ chiave: m.c.chiave, codice: lav.r.codice, data: migliore.d, turno: m.k }); });
           rimaste = migliore.p.restano;
         }
-        rimaste.forEach(function (c) { non.push({ chiave: c.chiave, codice: lav.r.codice, motivo: "Nessun giorno compatibile con posto libero (kit già usati negli stessi turni)." }); });
+        rimaste.forEach(function (c) { non.push({ chiave: c.chiave, codice: lav.r.codice, motivo: "Nessun giorno compatibile con posto libero nei periodi scelti." }); });
       });
       // ordine delle priorità: classi sistemate, poi meno giornate, poi meno persone, poi meno spostamenti
       var spostate = ass.filter(function (a) { var x = prima[a.chiave]; return x && (x.data !== a.data || x.turno !== a.turno); }).length;
@@ -868,11 +841,6 @@
     var P = Object.assign({}, PARAMETRI, parametri || {});
     var r = richieste.filter(function (x) { return x.codice === a.codice; })[0];
     if (!r) return ["Richiesta non trovata."];
-    var c = r.classi.filter(function (x) { return x.chiave === a.chiave; })[0];
-    var trova = function (x) {
-      var rx = richieste.filter(function (y) { return y.codice === x.codice; })[0];
-      return rx && rx.classi.filter(function (y) { return y.chiave === x.chiave; })[0];
-    };
     var out = [];
     if (giornoSett(a.data) > 4) out.push("Giorno nel fine settimana.");
     var v = vincoli(r, stato);
@@ -880,18 +848,6 @@
     var T = turniMax(v, a.data, P);
     if (a.turno >= T) out.push("La scuola indica orari per " + T + (T === 1 ? " turno" : " turni") + " da 2 ore: questo è il " + (a.turno + 1) + "°.");
     if (festivi(+a.data.slice(0, 4)).concat(P.chiusure || []).indexOf(a.data) >= 0) out.push("Giorno festivo o di chiusura.");
-    var stessoGiorno = tutte.filter(function (x) { return x !== a && x.data === a.data && x.chiave !== a.chiave; });
-    // kit: nello stesso turno, in qualsiasi scuola, ogni laboratorio una volta sola
-    var stessoTurno = stessoGiorno.filter(function (x) { return x.turno === a.turno; });
-    if (P.kitUnico && c) {
-      var miei = kitDi(c);
-      stessoTurno.forEach(function (x) {
-        var cx = trova(x); if (!cx) return;
-        var comuni = kitDi(cx).filter(function (l) { return miei.indexOf(l) >= 0; });
-        var dove = x.codice === a.codice ? cx.classe : cx.classe + " di un'altra scuola";
-        if (comuni.length) out.push("Stesso kit nello stesso turno di " + dove + ": " + comuni.join(", ").replace(/F:/g, "") + ".");
-      });
-    }
     return out;
   }
 
@@ -904,7 +860,7 @@
     pianifica: pianifica, verificaAssegnazione: verificaAssegnazione, modalita: modalita, giorniAttivita: giorniAttivita,
     festivi: festivi, annoScolastico: annoScolastico, annoRichiesta: annoRichiesta, ANNO_INIZIO: ANNO_INIZIO,
     iso: iso, daIso: daIso, dataBreve: dataBreve, giornoSett: giornoSett, aggiungiGiorni: aggiungiGiorni,
-    oraTesto: oraTesto, turnoTesto: turnoTesto, chiaveScuola: chiaveScuola, kitDi: kitDi,
+    oraTesto: oraTesto, turnoTesto: turnoTesto, chiaveScuola: chiaveScuola,
     STATI_ESCLUSI_RICHIESTA: STATI_ESCLUSI_RICHIESTA, STATI_ESCLUSI_CLASSE: STATI_ESCLUSI_CLASSE
   };
 });
