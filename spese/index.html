@@ -203,7 +203,10 @@
      persona e stato, approva / respingi / segna rimborsata.
    Il controllo vero dei permessi lo fa lo script "ClassLab - Spese" (info@).
    Dati: foglio "ClassLab - Spese" in Drive › ClassLab – Gestione › Spese.
-   Prova senza login: /spese/?demo (organizzatore), /spese/?demo=volontario.
+   Prova senza login: /spese/?demo (organizzatore), /spese/?demo=volontario,
+   /spese/?demo=nuovo (volontario senza richieste né conto).
+   Conto facoltativo: i campi compaiono solo alla prima richiesta; poi un
+   avviso (spegnibile da «Il mio conto») ricorda di inserirlo.
    ===================================================================== */
 const L = window.SpeseLogica;
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -257,30 +260,43 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button');
 function disegna() {
   disegnaTabs();
   const m = $('main');
-  if (S.tab === 'nuova') m.innerHTML = vistaNuova();
-  else if (S.tab === 'mie') m.innerHTML = vistaMie();
+  const testa = avvisoConto();
+  if (S.tab === 'nuova') m.innerHTML = testa + vistaNuova();
+  else if (S.tab === 'mie') m.innerHTML = testa + vistaMie();
   else if (S.tab === 'conto') m.innerHTML = vistaConto();
-  else m.innerHTML = vistaGestione();
+  else m.innerHTML = testa + vistaGestione();
   if (S.tab === 'nuova') aggiornaRiepilogo();
+}
+
+/* ---------- conto facoltativo ---------- */
+// Nessuna richiesta inviata finora dalla persona: solo allora il modulo mostra i campi del conto
+function primaRichiesta() { return !S.d.richieste.some(r => r.email === S.d.utente.email); }
+function contoNelModulo() { return !S.d.conto && primaRichiesta(); }
+// Avviso "conto non inserito": spegnibile da «Il mio conto»; non serve se il modulo mostra già i campi
+function avvisoConto() {
+  if (S.d.conto || S.d.avvisoContoSpento || (S.tab === 'nuova' && contoNelModulo())) return '';
+  return `<div class="info warn" id="avvisoConto" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <span>💳 <b>Non hai ancora inserito il conto</b> su cui ricevere i rimborsi.</span>
+    <button type="button" class="btn small" onclick="S.tab='conto';disegna();scrollTo(0,0)">Inserisci il conto</button></div>`;
+}
+async function cambiaAvvisoConto(spento) {
+  try { const r = await call('avvisoConto', spento); S.d.avvisoContoSpento = r.avvisoContoSpento; toast(spento ? 'Avviso disattivato' : 'Avviso riattivato'); disegna(); }
+  catch (e) { toast(e.message); }
 }
 
 /* =====================================================================
    NUOVA RICHIESTA
    ===================================================================== */
 function vistaNuova() {
-  const c = S.d.conto;
   return `
   <div class="info">Inserisci le spese che hai anticipato per ClassLab: una riga per ogni scontrino. Gli organizzatori controllano la richiesta e ti rimborsano con un bonifico. Riceverai un'email a ogni passaggio.</div>
   <div id="voci">${S.voci.map(vistaVoce).join('')}</div>
   <button type="button" class="btn add" onclick="aggiungiVoce()">+ Aggiungi un'altra spesa</button>
   <div class="totale"><span>Totale da rimborsare</span><b id="tot">€ 0,00</b></div>
 
-  <h2 class="sez">Conto per il bonifico</h2>
-  ${c && !S.modConto ? `<div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-      <div><b>${esc(c.intestatario)}</b><br><span class="iban">${esc(L.ibanMascherato(c.iban))}</span></div>
-      <button type="button" class="btn small" onclick="S.modConto=true;disegna()">Cambia conto</button></div>`
-    : `<div class="box">${c ? '' : '<p class="small muted" style="margin-top:0">È la tua prima richiesta: inserisci il conto su cui ricevere il rimborso. Lo salviamo per le prossime volte (lo vedono solo gli organizzatori).</p>'}
-      ${campiConto()}</div>`}
+  ${contoNelModulo() ? `<h2 class="sez">Conto per il bonifico <span class="small muted" style="font-weight:400">· facoltativo</span></h2>
+    <div class="box"><p class="small muted" style="margin-top:0">È la tua prima richiesta: se vuoi, inserisci ora il conto su cui ricevere il rimborso. Lo salviamo per le prossime volte (lo vedono solo gli organizzatori). Puoi anche lasciarlo vuoto e aggiungerlo più tardi da «Il mio conto».</p>
+      ${campiConto()}</div>` : ''}
 
   <div class="info warn" id="originali"><b>📌 Scontrini originali:</b> dopo l'invio consegna gli scontrini e le fatture originali (cartacei) a un organizzatore. La foto serve a controllare la richiesta, ma per la contabilità dell'associazione serve l'originale: senza, la spesa potrebbe non essere rimborsata.</div>
 
@@ -359,7 +375,8 @@ function richiesta() {
     voci: S.voci.map(v => ({ data: v.data, categoria: v.categoria, motivo: v.motivo, importo: v.importo, scontrino: !!v.file,
       file: v.file ? { nome: v.file.nome, tipo: v.file.tipo, base64: v.file.base64 } : null })),
     dichiarazioni: S.dich,
-    conto: (!S.d.conto || S.modConto) ? { intestatario: S.conto.intestatario, iban: L.normalizzaIban(S.conto.iban) } : null
+    // conto inviato solo se l'IBAN è stato scritto (l'intestatario è già precompilato col nome)
+    conto: contoNelModulo() && L.normalizzaIban(S.conto.iban) ? { intestatario: S.conto.intestatario, iban: L.normalizzaIban(S.conto.iban) } : null
   };
 }
 function aggiornaRiepilogo() {
@@ -378,7 +395,7 @@ function aggiornaRiepilogo() {
 
 function preInvio() {
   const r = richiesta();
-  const e = L.valida(r, { oggi: S.d.oggi, contoSalvato: !!S.d.conto && !S.modConto, storico: S.d.storico });
+  const e = L.valida(r, { oggi: S.d.oggi, contoSalvato: !!S.d.conto, storico: S.d.storico });
   if (e.errori.length) {
     finestra(`<h3>Manca ancora qualcosa</h3><div class="info bad" style="margin:10px 0 0"><ul>${e.errori.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>
       <div class="azioni"><button class="btn prim" onclick="chiudi()">Ok, correggo</button></div>`);
@@ -403,6 +420,7 @@ async function invia() {
     finestra(`<h3 style="color:var(--ok)">✓ Richiesta ${esc(r.codice)} inviata</h3>
       <p>Totale <b>${L.euro(r.totale)}</b>. Gli organizzatori la controlleranno e riceverai un'email quando sarà approvata e quando partirà il bonifico.</p>
       <div class="info warn small">📌 Ricorda di <b>consegnare gli scontrini originali</b> a un organizzatore.</div>
+      ${!S.d.conto && !richiesta().conto ? '<div class="info small">💳 Non hai inserito il conto per il bonifico: aggiungilo da «Il mio conto» prima del rimborso.</div>' : ''}
       <div class="azioni"><button class="btn prim" onclick="chiudi();S.tab='mie';disegna()">Vedi le mie richieste</button></div>`);
     S.voci = []; S.dich = {}; S.modConto = false; S.conto.iban = '';
     await ricarica();
@@ -460,7 +478,10 @@ function vistaConto() {
     ${c && !S.modConto ? `<div class="box"><p style="margin:0 0 6px"><b>${esc(c.intestatario)}</b></p><span class="iban">${esc(c.iban)}</span>
       <div class="azioni"><button class="btn" onclick="S.modConto=true;S.conto={intestatario:S.d.conto.intestatario,iban:''};disegna()">Cambia conto</button></div></div>`
     : `<div class="box">${campiConto()}<div class="azioni">${c ? '<button class="btn ghost" onclick="S.modConto=false;disegna()">Annulla</button>' : ''}
-      <button class="btn prim" onclick="salvaConto()">Salva il conto</button></div></div>`}`;
+      <button class="btn prim" onclick="salvaConto()">Salva il conto</button></div></div>`}
+    ${c ? '' : `<div class="box small" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <span class="muted">${S.d.avvisoContoSpento ? 'L\'avviso «conto non inserito» è disattivato.' : 'Finché non inserisci il conto, la pagina ti mostra un avviso.'}</span>
+      <button type="button" class="btn small" id="btnAvvisoConto" onclick="cambiaAvvisoConto(${!S.d.avvisoContoSpento})">${S.d.avvisoContoSpento ? 'Riattiva l\'avviso' : 'Non mostrare più l\'avviso'}</button></div>`}`;
 }
 async function salvaConto() {
   if (!L.ibanValido(S.conto.iban)) { toast('IBAN non valido: controllalo.'); return; }
@@ -550,10 +571,11 @@ async function decidi(c, azione, d) {
 
 /* ---------- avvio ---------- */
 if (DEMO) {
-  const vol = /demo=volontario/.test(location.search);
-  $('demoBar').innerHTML = 'Modalità prova: dati inventati, niente viene salvato. Vista ' + (vol ? 'volontario · <a href="?demo">passa a organizzatore</a>' : 'organizzatore · <a href="?demo=volontario">passa a volontario</a>');
+  const q = location.search, vista = /demo=nuovo/.test(q) ? 'nuovo' : /demo=volontario/.test(q) ? 'volontario' : 'organizzatore';
+  const link = { organizzatore: '<a href="?demo">organizzatore</a>', volontario: '<a href="?demo=volontario">volontario</a>', nuovo: '<a href="?demo=nuovo">nuovo volontario (senza conto)</a>' };
+  $('demoBar').innerHTML = 'Modalità prova: dati inventati, niente viene salvato. Vista ' + vista + ' · passa a ' + Object.keys(link).filter(k => k !== vista).map(k => link[k]).join(' o ');
   $('demoBar').classList.remove('hidden');
-  $('who').textContent = vol ? 'mario.rossi@classlab.it' : 'silvio.ambrosio@classlab.it';
+  $('who').textContent = { nuovo: 'giada.neri@classlab.it', volontario: 'mario.rossi@classlab.it', organizzatore: 'silvio.ambrosio@classlab.it' }[vista];
   carica();
 } else if (!API) {
   mostraLogin('Pagina non ancora collegata allo script (manca API_URL in spese/config.js).');

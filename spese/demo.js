@@ -7,9 +7,11 @@
 window.SpeseDemo = (function () {
   var L = window.SpeseLogica;
   var volontario = /demo=volontario/.test(location.search);
-  var io = volontario
-    ? { email: 'mario.rossi@classlab.it', nome: 'Mario Rossi', livello: 3, organizzatore: false }
+  var nuovo = /demo=nuovo/.test(location.search); // volontario senza richieste né conto
+  var io = nuovo ? { email: 'giada.neri@classlab.it', nome: 'Giada Neri', livello: 4, organizzatore: false }
+    : volontario ? { email: 'mario.rossi@classlab.it', nome: 'Mario Rossi', livello: 3, organizzatore: false }
     : { email: 'silvio.ambrosio@classlab.it', nome: 'Silvio Ambrosio', livello: 1, organizzatore: true };
+  var avvisoSpento = false;
   function oggi() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function giorni(n) { var d = new Date(Date.now() - n * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   var contatore = 6;
@@ -45,7 +47,7 @@ window.SpeseDemo = (function () {
     avvio: function () {
       var d = { utente: io, conto: conti[io.email] ? { intestatario: conti[io.email].intestatario, iban: conti[io.email].iban } : null,
         richieste: io.organizzatore ? richieste : richieste.filter(function (r) { return r.email === io.email; }),
-        storico: storico(), oggi: oggi(), test: true, maxFileMb: 10 };
+        storico: storico(), oggi: oggi(), test: true, maxFileMb: 10, avvisoContoSpento: avvisoSpento };
       if (io.organizzatore) { d.conti = conti; d.urlFoglio = '#'; }
       return attesa(d);
     },
@@ -59,6 +61,7 @@ window.SpeseDemo = (function () {
         voci: r.voci.map(function (v, i) { return { n: i + 1, data: v.data, categoria: v.categoria, motivo: v.motivo, importo: L.cent(L.numero(v.importo)), scontrino: !!v.file, link: v.file ? '#' : '' }; }) });
       return attesa({ codice: codice, totale: e.totale, avvisi: e.avvisi });
     },
+    avvisoConto: function (spento) { avvisoSpento = !!spento; return attesa({ avvisoContoSpento: avvisoSpento }); },
     salvaConto: function (c) {
       if (!L.ibanValido(c.iban)) return Promise.reject(new Error('IBAN non valido: controllalo.'));
       conti[io.email] = { nome: io.nome, intestatario: c.intestatario, iban: L.ibanLeggibile(c.iban) };

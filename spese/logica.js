@@ -51,6 +51,9 @@ var SpeseLogica = (function () {
   function ibanLeggibile(iban) { return normalizzaIban(iban).replace(/(.{4})/g, '$1 ').trim(); }
   function ibanMascherato(iban) { var s = normalizzaIban(iban); return s ? s.slice(0, 4) + ' •••• ' + s.slice(-4) : ''; }
 
+  /** true se nel conto c'è almeno un campo scritto (intestatario o IBAN). */
+  function contoCompilato(c) { return !!(c && (String(c.intestatario || '').trim() || normalizzaIban(c.iban))); }
+
   /** Quali caselle servono, date le voci. */
   function dichiarazioniRichieste(voci) {
     var conDoc = 0, senza = 0;
@@ -121,10 +124,13 @@ var SpeseLogica = (function () {
     if (!d.principale) errori.push('Conferma la dichiarazione del volontario.');
     if (serve.allego && !d.allego) errori.push('Conferma la casella sulla documentazione allegata.');
     if (serve.senzaDoc && !d.senzaDoc) errori.push('Conferma la casella sulle spese senza documento fiscale.');
-    if (!opz.contoSalvato || (r && r.conto)) {
-      var c = (r && r.conto) || {};
-      if (String(c.intestatario || '').trim().length < 3) errori.push('Scrivi l\'intestatario del conto per il bonifico.');
-      if (!ibanValido(c.iban)) errori.push('IBAN non valido: controllalo.');
+    // Conto facoltativo: si controlla solo se la persona ha iniziato a compilarlo
+    var c = (r && r.conto) || null;
+    if (contoCompilato(c)) {
+      if (String(c.intestatario || '').trim().length < 3) errori.push('Scrivi l\'intestatario del conto per il bonifico (o svuota i campi del conto).');
+      if (!ibanValido(c.iban)) errori.push('IBAN non valido: controllalo (o svuota i campi del conto).');
+    } else if (!opz.contoSalvato) {
+      avvisi.push('Nessun conto per il bonifico: potrai inserirlo da «Il mio conto».');
     }
     if (senza) avvisi.push(senza === 1 ? '1 spesa senza scontrino.' : senza + ' spese senza scontrino.');
     oltreLimiti(opz.storico, voci, LIMITI).forEach(function (o) { avvisi.push(testoLimite(o) + '.'); });
@@ -135,7 +141,7 @@ var SpeseLogica = (function () {
     LIMITI: LIMITI, MAX_VOCI: MAX_VOCI, MAX_IMPORTO: MAX_IMPORTO, STATI: STATI, CATEGORIE: CATEGORIE, CONTI: CONTI,
     DICHIARAZIONI: DICHIARAZIONI, cent: cent, euro: euro, numero: numero,
     normalizzaIban: normalizzaIban, ibanValido: ibanValido, ibanLeggibile: ibanLeggibile, ibanMascherato: ibanMascherato,
-    dichiarazioniRichieste: dichiarazioniRichieste, oltreLimiti: oltreLimiti, testoLimite: testoLimite, valida: valida
+    contoCompilato: contoCompilato, dichiarazioniRichieste: dichiarazioniRichieste, oltreLimiti: oltreLimiti, testoLimite: testoLimite, valida: valida
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = SpeseLogica;
