@@ -210,7 +210,7 @@
 <script src="../turni/config.js"></script>
 <script src="../assets/js/laboratori-dati.js"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="logica.js?v=84984cf3"></script>
+<script src="logica.js?v=bab195b7"></script>
 <script src="demo.js?v=51b21422"></script>
 <script>
 /* =====================================================================
@@ -224,8 +224,8 @@
      finché il calendario è PROVVISORIO. Le modifiche fatte a mano nelle
      schede (o dal gestionale) restano bloccate.
    Regole: meno giornate per scuola → meno persone → max 3 interventi a
-   persona al giorno (una coppia per classe) → giorni e orari delle scuole
-   → un kit per esperimento nello stesso turno. 2 ore per classe.
+   persona al giorno (una coppia per classe) → giorni e orari delle scuole.
+   2 ore per classe.
    Accesso: solo livello 1 (controllo vero nello script dei turni).
    Prova senza login: /adesioni/?demo (dati inventati, calcolo nel browser).
    ===================================================================== */
@@ -574,7 +574,6 @@ function renderCalendario(){
         <li><b>Meno giornate possibili</b> nella stessa scuola.</li>
         <li><b>Meno persone possibili.</b> Ogni classe ha una coppia; ogni persona fa <b>al massimo 3 interventi al giorno</b> e ci si può dare il cambio.</li>
         <li><b>Giorni e orari indicati dalle scuole.</b> Ogni classe dura 2 ore; se la scuola non dà orari, la giornata conta ${A.PARAMETRI.turniGiorno} turni.</li>
-        <li><b>Un kit per esperimento:</b> nello stesso turno lo stesso laboratorio non si ripete, nemmeno tra scuole diverse.</li>
         <li>Le modifiche fatte a mano nelle schede Turni 2027/28 o dal gestionale restano <b>bloccate</b>.</li>
       </ol>
       <div class="campi" style="margin-top:14px">
