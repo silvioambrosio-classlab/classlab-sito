@@ -119,9 +119,9 @@
   }
   function normalizza(s) {
     return String(s || "").toLowerCase()
-      .normalize("NFD").replace(/[̀-ͯ]/g, "") // via gli accenti
-      .replace(/[‘’´`]/g, "'")
-      .replace(/[–—]/g, "-")
+      .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "") // via gli accenti
+      .replace(/[\\u2018\\u2019\\u00b4`]/g, "'")
+      .replace(/[\\u2013\\u2014]/g, "-")
       .replace(/\s+/g, " ").trim();
   }
   function minuti(h, m) { h = +h; m = m ? +m : 0; if (h < 7 && h > 0) h += 12; return h * 60 + m; } // "2-4" del pomeriggio = 14-16
