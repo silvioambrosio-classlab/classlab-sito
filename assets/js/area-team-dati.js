@@ -56,6 +56,16 @@ window.AREA_TEAM = [
     livelli: [1]
   },
   {
+    titolo: "Spese e rimborsi",
+    descrizione: "Chiedi il rimborso delle spese anticipate per ClassLab, con scontrini e conto per il bonifico.",
+    link: "/spese/",
+    icona: "documento",
+    nuovaScheda: false,
+    // livelli 1-4 (non gli studenti FSL); gestione riservata agli organizzatori
+    // (il controllo vero lo fa lo script "ClassLab - Spese" di info@)
+    livelli: [1, 2, 3, 4]
+  },
+  {
     titolo: "Permessi del team",
     descrizione: "Chi vede cosa: cambia il livello di accesso di ogni persona.",
     link: "/permessi/",

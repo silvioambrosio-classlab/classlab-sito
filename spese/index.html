@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spese e rimborsi · ClassLab</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14365f">
+<link rel="icon" href="../assets/img/favicon.png">
+<link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+<link rel="preload" href="../assets/fonts/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  @font-face{font-family:"Montserrat";src:url("../assets/fonts/montserrat-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+  :root{
+    --navy:#14365f; --blu:#0b77b8; --cielo:#e3f2fc; --arancio:#f29a2e;
+    --bg:#f6f9fc; --card:#fff; --ink:#0f172a; --testo:#334155; --muted:#64748b; --line:#e2e8f0;
+    --bad:#b42318; --bad-bg:#fdecea; --warn:#a15c00; --warn-bg:#fff4e0; --ok:#2f7d3b; --ok-bg:#e7f5ea; --info-bg:#eef2f7; --r:14px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:"Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--testo);font-size:15px;line-height:1.45}
+  button,select,input,textarea{font:inherit}
+  .hidden{display:none!important}
+  .wrap{max-width:900px;margin:0 auto;padding:0 16px}
+  a{color:var(--blu)}
+
+  #login,#negato{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card-c{background:#fff;border:1px solid var(--line);border-radius:22px;max-width:420px;width:100%;padding:32px 24px;text-align:center;box-shadow:0 10px 30px rgba(20,54,95,.08)}
+  .card-c img{width:84px;height:84px;border-radius:20px}
+  .card-c h1{font-size:23px;margin:14px 0 6px;color:var(--ink)}
+  .card-c p{color:var(--muted);margin:0 0 22px}
+  #gbtn{display:flex;justify-content:center;min-height:44px}
+  #loginErr{color:var(--bad);font-size:14px;margin-top:14px;min-height:1em}
+
+  header.top{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff}
+  .bar{display:flex;align-items:center;gap:12px;padding:12px 0 6px}
+  .bar a.back{color:#fff;opacity:.8;text-decoration:none;font-size:18px}
+  .bar h1{font-size:18px;margin:0;flex:1;color:#fff}
+  .bar h1 small{opacity:.7;font-weight:500;margin-left:6px}
+  .who{font-size:13px;text-align:right;opacity:.9}
+  .who button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:999px;padding:4px 10px;margin-left:6px;cursor:pointer}
+  .tabs{display:flex;gap:4px;overflow-x:auto}
+  .tabs button{background:none;border:0;color:#fff;opacity:.7;padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;font-weight:600;white-space:nowrap}
+  .tabs button.on{opacity:1;border-bottom-color:var(--arancio)}
+  .tabs .n{background:var(--arancio);color:#1f1300;border-radius:999px;font-size:11px;padding:0 6px;margin-left:5px}
+  .demo{background:var(--arancio);color:#1f1300;text-align:center;font-size:13px;font-weight:600;padding:5px 10px}
+  .demo a{color:#1f1300}
+
+  main.wrap{padding-top:18px;padding-bottom:110px}
+  .info{background:var(--cielo);color:var(--navy);border-radius:var(--r);padding:12px 16px;font-size:14px;margin-bottom:16px}
+  .info.warn{background:var(--warn-bg);color:var(--warn)}
+  .info.ok{background:var(--ok-bg);color:var(--ok)}
+  .info.bad{background:var(--bad-bg);color:var(--bad)}
+  .info ul{margin:4px 0 0;padding-left:18px}
+  h2.sez{font-size:16px;color:var(--ink);margin:26px 0 10px}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+
+  .kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+  .kpi div{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+  .kpi b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .kpi span{font-size:12.5px;color:var(--muted)}
+
+  input[type=search],input[type=date],input[type=text],input[type=email],select,textarea{padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%;max-width:100%}
+  input.imp{text-align:right;font-variant-numeric:tabular-nums}
+  textarea{resize:vertical;min-height:62px}
+  input:focus,select:focus,textarea:focus{outline:2px solid #9cc9ea;border-color:var(--blu)}
+  input.errato{border-color:var(--bad);background:#fffafa}
+  label.campo{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:4px}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 15px;cursor:pointer;color:var(--ink);white-space:nowrap;text-decoration:none;display:inline-block}
+  .btn:hover{border-color:#c4ccd8}
+  .btn.prim{background:var(--blu);border-color:var(--blu);color:#fff;font-weight:600}
+  .btn.verde{background:var(--ok);border-color:var(--ok);color:#fff}
+  .btn.rosso{color:var(--bad)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btn.small{padding:5px 10px;font-size:13px}
+  .btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+  .btn.add{width:100%;border-style:dashed;color:var(--blu);font-weight:600;padding:12px}
+
+  .chip{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;background:var(--info-bg);color:var(--testo);white-space:nowrap}
+  .chip.Inviata{background:#fde68a;color:#5c4300}
+  .chip.Approvata{background:#cfe2f3;color:var(--navy)}
+  .chip.Respinta{background:var(--bad-bg);color:var(--bad)}
+  .chip.Rimborsata{background:var(--ok-bg);color:var(--ok)}
+  .chip.warn{background:var(--warn-bg);color:var(--warn)}
+
+  /* voce di spesa */
+  .voce{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px;position:relative}
+  .voce h3{margin:0 0 10px;font-size:14px;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
+  .griglia{display:grid;grid-template-columns:150px 1fr 130px;gap:10px}
+  .griglia .larga{grid-column:1/-1}
+  @media (max-width:620px){.griglia{grid-template-columns:1fr 1fr}.griglia .cat{grid-column:1/-1}}
+  .file{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px dashed #c4ccd8;border-radius:10px;padding:10px;background:#fbfcfe}
+  .file.manca{border-color:#f0c27a;background:var(--warn-bg)}
+  .file.ok{border-style:solid;border-color:#b9dcc0;background:var(--ok-bg)}
+  .file img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  .file .nome{flex:1;min-width:140px;font-size:13.5px;overflow-wrap:anywhere}
+  .file input{display:none}
+
+  .totale{display:flex;justify-content:space-between;align-items:center;background:var(--navy);color:#fff;border-radius:var(--r);padding:14px 18px;margin:16px 0}
+  .totale b{font-size:22px;font-variant-numeric:tabular-nums}
+  .box{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+  .dich{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.5;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+  .dich:first-of-type{border-top:0}
+  .dich input{margin-top:4px;width:18px;height:18px;flex:none}
+  .riga2{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+  @media (max-width:620px){.riga2{grid-template-columns:1fr}}
+  .invio{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 14px;display:flex;justify-content:flex-end;gap:10px}
+
+  /* richieste */
+  .ric{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;overflow:hidden}
+  .ric .testa{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 14px;cursor:pointer}
+  .ric .testa:hover{background:#fafcff}
+  .ric .cod{font-weight:700;color:var(--ink)}
+  .ric .imp{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+  .ric .sub{font-size:13px;color:var(--muted)}
+  .ric .corpo{border-top:1px solid var(--line);padding:12px 14px;background:#fcfdff}
+  table.voci{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.voci td{padding:7px 6px;border-top:1px solid var(--line);vertical-align:top}
+  table.voci tr:first-child td{border-top:0}
+  table.voci td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .azioni{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .iban{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:var(--info-bg);border-radius:8px;padding:3px 8px}
+
+  .filtri{display:grid;grid-template-columns:1.2fr 1fr 1.2fr;gap:8px;margin-bottom:12px}
+  @media (max-width:620px){.filtri{grid-template-columns:1fr}}
+  table.persone{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;font-size:13.5px;margin-bottom:16px}
+  table.persone th{background:var(--info-bg);text-align:left;padding:8px 10px;font-size:12px;color:var(--muted)}
+  table.persone td{padding:8px 10px;border-top:1px solid var(--line)}
+  table.persone td.n,table.persone th.n{text-align:right;font-variant-numeric:tabular-nums}
+  table.persone tr.cl{cursor:pointer}
+  table.persone tr.cl:hover td{background:#f7fbff}
+  table.persone tr.sel td{background:var(--cielo)}
+  .vuoto{text-align:center;color:var(--muted);padding:30px 10px}
+
+  /* finestre */
+  .velo{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+  .fin{background:#fff;border-radius:18px;max-width:460px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .fin h3{margin:0 0 8px;color:var(--ink);font-size:18px}
+  .fin .azioni{justify-content:flex-end}
+  .fin.warn h3{color:var(--warn)}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90vw;text-align:center}
+  .toast.on{opacity:1}
+  .carica{position:fixed;top:0;left:0;right:0;height:3px;background:var(--arancio);z-index:40;transform-origin:left;animation:car 1.2s ease-in-out infinite}
+  @keyframes car{0%{transform:scaleX(0)}60%{transform:scaleX(.8)}100%{transform:scaleX(1);opacity:0}}
+</style>
+</head>
+<body>
+
+<section id="login" class="hidden">
+  <div class="card-c">
+    <img src="../turni/icona-192.png" alt="">
+    <h1>Spese e rimborsi</h1>
+    <p>Accedi con il tuo account Google <b>@classlab.it</b>.</p>
+    <div id="gbtn"></div>
+    <div id="loginErr"></div>
+    <p style="margin:18px 0 0"><a href="../area-team.html">← Torna all'area team</a></p>
+  </div>
+</section>
+
+<section id="negato" class="hidden">
+  <div class="card-c">
+    <img src="../turni/icona-192.png" alt="">
+    <h1>Accesso riservato</h1>
+    <p id="negatoMsg">Questa pagina è riservata ai membri del team.</p>
+    <p style="margin:0"><a href="../area-team.html">← Torna all'area team</a></p>
+  </div>
+</section>
+
+<div id="app" class="hidden">
+  <header class="top">
+    <div id="demoBar" class="demo hidden"></div>
+    <div id="testBar" class="demo hidden">Modalità test attiva: le email partono solo verso Silvio.</div>
+    <div class="wrap">
+      <div class="bar">
+        <a class="back" href="../area-team.html" title="Area team">←</a>
+        <h1>Spese<small>Area team</small></h1>
+        <div class="who" id="who"></div>
+      </div>
+      <nav class="tabs" id="tabs"></nav>
+    </div>
+  </header>
+  <main class="wrap" id="main"></main>
+</div>
+
+<div id="velo" class="velo hidden"><div class="fin" id="fin"></div></div>
+<div class="toast" id="toast"></div>
+<div class="carica hidden" id="carica"></div>
+
+<script src="../turni/config.js"></script>
+<script src="config.js?v=1"></script>
+<script src="../assets/js/team-auth.js?v=bba1f888"></script>
+<script src="logica.js?v=1"></script>
+<script src="demo.js?v=1"></script>
+<script>
+/* =====================================================================
+   CLASSLAB · SPESE E RIMBORSI
+   ---------------------------------------------------------------------
+   - Livelli 1–4: nuova richiesta di rimborso (più spese, scontrini,
+     dichiarazioni), le proprie richieste, il proprio conto per il bonifico.
+   - Organizzatori (Silvio, Giulio, info@): tutte le richieste, filtro per
+     persona e stato, approva / respingi / segna rimborsata.
+   Il controllo vero dei permessi lo fa lo script "ClassLab - Spese" (info@).
+   Dati: foglio "ClassLab - Spese" in Drive › ClassLab – Gestione › Spese.
+   Prova senza login: /spese/?demo (organizzatore), /spese/?demo=volontario.
+   ===================================================================== */
+const L = window.SpeseLogica;
+const DEMO = new URLSearchParams(location.search).has('demo');
+const API = (window.SPESE_CONFIG || {}).API_URL;
+const call = (fn, ...args) => DEMO ? SpeseDemo[fn](...args) : TeamAuth.chiama(fn, ...args);
+
+const S = { d: null, tab: 'nuova', voci: [], dich: {}, conto: { intestatario: '', iban: '' }, modConto: false,
+  fPersona: '', fStato: 'da gestire', cerca: '', aperta: null, invio: false };
+
+/* ---------- utilità ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const gg = iso => { const p = String(iso || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; };
+const ggOra = s => s ? gg(s) + (String(s).length > 10 ? ' ' + String(s).slice(11, 16) : '') : '';
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
+function mostra(id) { ['login', 'negato', 'app'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
+function mostraLogin(msg) { mostra('login'); $('loginErr').textContent = msg || ''; }
+function nuovaVoce() { return { id: Math.random().toString(36).slice(2), data: S.d ? S.d.oggi : '', categoria: '', motivo: '', importo: '', file: null }; }
+
+/* ---------- finestre ---------- */
+function finestra(html, cls) { $('fin').className = 'fin ' + (cls || ''); $('fin').innerHTML = html; $('velo').classList.remove('hidden'); }
+function chiudi() { $('velo').classList.add('hidden'); }
+$('velo').addEventListener('click', e => { if (e.target.id === 'velo') chiudi(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudi(); });
+
+/* ---------- caricamento ---------- */
+async function carica() {
+  try {
+    S.d = await call('avvio');
+    if (!S.voci.length) S.voci = [nuovaVoce()];
+    if (!S.conto.intestatario) S.conto.intestatario = S.d.utente.nome;
+    $('testBar').classList.toggle('hidden', !S.d.test || DEMO);
+    mostra('app'); disegna();
+  } catch (e) {
+    if (e.auth) return;
+    $('negatoMsg').textContent = e.message; mostra('negato');
+  }
+}
+
+/* ---------- schede ---------- */
+function disegnaTabs() {
+  const org = S.d.utente.organizzatore;
+  const daGestire = org ? S.d.richieste.filter(r => r.stato === 'Inviata' || r.stato === 'Approvata').length : 0;
+  const mie = S.d.richieste.filter(r => r.email === S.d.utente.email);
+  const t = [['nuova', 'Nuova richiesta'], ['mie', 'Le mie richieste' + (mie.length ? ' (' + mie.length + ')' : '')], ['conto', 'Il mio conto']];
+  if (org) t.push(['gestione', 'Gestione' + (daGestire ? '<span class="n">' + daGestire + '</span>' : '')]);
+  $('tabs').innerHTML = t.map(([k, n]) => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${n}</button>`).join('');
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.tab; disegna(); scrollTo(0, 0); } });
+
+function disegna() {
+  disegnaTabs();
+  const m = $('main');
+  if (S.tab === 'nuova') m.innerHTML = vistaNuova();
+  else if (S.tab === 'mie') m.innerHTML = vistaMie();
+  else if (S.tab === 'conto') m.innerHTML = vistaConto();
+  else m.innerHTML = vistaGestione();
+  if (S.tab === 'nuova') aggiornaRiepilogo();
+}
+
+/* =====================================================================
+   NUOVA RICHIESTA
+   ===================================================================== */
+function vistaNuova() {
+  const c = S.d.conto;
+  return `
+  <div class="info">Inserisci le spese che hai anticipato per ClassLab: una riga per ogni scontrino. Gli organizzatori controllano la richiesta e ti rimborsano con un bonifico. Riceverai un'email a ogni passaggio.</div>
+  <div id="voci">${S.voci.map(vistaVoce).join('')}</div>
+  <button type="button" class="btn add" onclick="aggiungiVoce()">+ Aggiungi un'altra spesa</button>
+  <div class="totale"><span>Totale da rimborsare</span><b id="tot">€ 0,00</b></div>
+
+  <h2 class="sez">Conto per il bonifico</h2>
+  ${c && !S.modConto ? `<div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><b>${esc(c.intestatario)}</b><br><span class="iban">${esc(L.ibanMascherato(c.iban))}</span></div>
+      <button type="button" class="btn small" onclick="S.modConto=true;disegna()">Cambia conto</button></div>`
+    : `<div class="box">${c ? '' : '<p class="small muted" style="margin-top:0">È la tua prima richiesta: inserisci il conto su cui ricevere il rimborso. Lo salviamo per le prossime volte (lo vedono solo gli organizzatori).</p>'}
+      ${campiConto()}</div>`}
+
+  <h2 class="sez">Dichiarazioni</h2>
+  <div class="box" id="dich"></div>
+  <div id="avvisi"></div>
+  <div class="invio"><button type="button" class="btn prim" id="btnInvia" onclick="preInvio()">Invia la richiesta</button></div>`;
+}
+function campiConto() {
+  return `<div class="riga2">
+    <div><label class="campo" for="cInt">Intestatario del conto</label><input type="text" id="cInt" value="${esc(S.conto.intestatario)}" oninput="S.conto.intestatario=this.value" autocomplete="name"></div>
+    <div><label class="campo" for="cIban">IBAN</label><input type="text" id="cIban" value="${esc(S.conto.iban)}" placeholder="IT00 X000 0000 0000 0000 0000 000"
+      oninput="S.conto.iban=this.value;controllaIban(this)" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace;text-transform:uppercase">
+      <div class="small" id="ibanMsg" style="margin-top:4px;min-height:1.2em"></div></div></div>`;
+}
+function controllaIban(el) {
+  const v = L.normalizzaIban(el.value), ok = L.ibanValido(v);
+  el.classList.toggle('errato', v.length >= 15 && !ok);
+  const m = $('ibanMsg');
+  if (m) m.innerHTML = !v ? '' : ok ? '<span style="color:var(--ok)">✓ IBAN valido</span>' : v.length < 27 && v.startsWith('IT') ? '<span class="muted">' + v.length + '/27 caratteri</span>' : '<span style="color:var(--bad)">IBAN non valido</span>';
+}
+
+function vistaVoce(v, i) {
+  const f = v.file;
+  return `<div class="voce" data-id="${v.id}">
+    <h3><span>Spesa ${i + 1}</span>${S.voci.length > 1 ? `<button type="button" class="btn ghost small" onclick="togliVoce('${v.id}')">Rimuovi</button>` : ''}</h3>
+    <div class="griglia">
+      <div><label class="campo">Data</label><input type="date" max="${S.d.oggi}" value="${esc(v.data)}" oninput="campo('${v.id}','data',this.value)"></div>
+      <div class="cat"><label class="campo">Categoria</label><select onchange="campo('${v.id}','categoria',this.value)">
+        <option value="">Scegli…</option>${L.CATEGORIE.map(c => `<option${c === v.categoria ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
+      <div><label class="campo">Importo (€)</label><input type="text" class="imp" inputmode="decimal" placeholder="0,00" value="${esc(v.importo)}" oninput="campo('${v.id}','importo',this.value)"></div>
+      <div class="larga"><label class="campo">Motivo della spesa</label><textarea rows="2" placeholder="Es. guanti e pipette per il laboratorio di elettroforesi all'I.C. Roiano" oninput="campo('${v.id}','motivo',this.value)">${esc(v.motivo)}</textarea></div>
+      <div class="larga"><label class="campo">Scontrino o fattura</label>
+        <label class="file ${f ? 'ok' : ''}">
+          ${f ? (f.anteprima ? `<img src="${f.anteprima}" alt="">` : '<span style="font-size:26px">📄</span>') + `<span class="nome">${esc(f.nome)} <span class="muted">· ${(f.byte / 1048576).toFixed(1)} MB</span></span><span class="btn small">Cambia</span>`
+            : '<span style="font-size:24px">📷</span><span class="nome"><b>Fotografa o allega lo scontrino</b><br><span class="muted">Foto o PDF, max ' + S.d.maxFileMb + ' MB</span></span><span class="btn small prim">Scegli</span>'}
+          <input type="file" accept="image/*,application/pdf" onchange="scegliFile('${v.id}',this)">
+        </label>
+        ${f ? `<button type="button" class="btn ghost small" onclick="campo('${v.id}','file',null);disegna()">Togli lo scontrino</button>` : ''}
+      </div>
+    </div></div>`;
+}
+function voce(id) { return S.voci.find(v => v.id === id); }
+function campo(id, k, val) { voce(id)[k] = val; aggiornaRiepilogo(); }
+function aggiungiVoce() { const p = S.voci[S.voci.length - 1]; const n = nuovaVoce(); if (p && p.data) n.data = p.data; S.voci.push(n); disegna(); }
+function togliVoce(id) { S.voci = S.voci.filter(v => v.id !== id); disegna(); }
+
+/** Legge il file; le foto vengono ridotte (max 2000 px, JPEG) per caricarle velocemente anche dal telefono. */
+async function scegliFile(id, input) {
+  const f = input.files && input.files[0]; if (!f) return;
+  const max = S.d.maxFileMb * 1048576;
+  try {
+    let blob = f, nome = f.name, tipo = f.type || '';
+    if (/^image\/(jpeg|png|webp|heic|heif)$/i.test(tipo) || /\.(heic|heif)$/i.test(nome)) {
+      try { const r = await riduci(f); if (r) { blob = r; tipo = 'image/jpeg'; nome = nome.replace(/\.[^.]+$/, '') + '.jpg'; } } catch (e) { /* formato non leggibile dal browser: si invia l'originale */ }
+      if (!tipo) tipo = 'image/heic';
+    }
+    if (!/^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/i.test(tipo)) { toast('Formato non accettato: usa una foto o un PDF.'); input.value = ''; return; }
+    if (blob.size > max) { toast('File troppo grande (oltre ' + S.d.maxFileMb + ' MB).'); input.value = ''; return; }
+    const base64 = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(blob); });
+    voce(id).file = { nome, tipo, base64, byte: blob.size, anteprima: tipo === 'image/jpeg' || tipo === 'image/png' || tipo === 'image/webp' ? 'data:' + tipo + ';base64,' + base64 : '' };
+    disegna();
+  } catch (e) { toast('Non riesco a leggere il file: riprova.'); }
+}
+async function riduci(file) {
+  const img = await createImageBitmap(file);
+  const s = Math.min(1, 2000 / Math.max(img.width, img.height));
+  if (s === 1 && file.size < 1.5 * 1048576 && file.type === 'image/jpeg') return null;
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+}
+
+function richiesta() {
+  return {
+    voci: S.voci.map(v => ({ data: v.data, categoria: v.categoria, motivo: v.motivo, importo: v.importo, scontrino: !!v.file,
+      file: v.file ? { nome: v.file.nome, tipo: v.file.tipo, base64: v.file.base64 } : null })),
+    dichiarazioni: S.dich,
+    conto: (!S.d.conto || S.modConto) ? { intestatario: S.conto.intestatario, iban: L.normalizzaIban(S.conto.iban) } : null
+  };
+}
+function aggiornaRiepilogo() {
+  const tot = S.voci.reduce((s, v) => s + (L.numero(v.importo) > 0 ? L.numero(v.importo) : 0), 0);
+  if ($('tot')) $('tot').textContent = L.euro(tot);
+  const serve = L.dichiarazioniRichieste(S.voci.map(v => ({ scontrino: !!v.file })));
+  Object.keys(S.dich).forEach(k => { if (!serve[k]) delete S.dich[k]; });
+  const box = $('dich');
+  if (box) box.innerHTML = ['principale', 'allego', 'senzaDoc'].filter(k => serve[k]).map(k =>
+    `<label class="dich"><input type="checkbox" ${S.dich[k] ? 'checked' : ''} onchange="S.dich['${k}']=this.checked"><span>${k === 'principale' ? '<b>Dichiarazione del volontario.</b> ' : ''}${esc(L.DICHIARAZIONI[k])}</span></label>`).join('');
+  const lim = L.oltreLimiti(S.d.storico, S.voci.map(v => ({ data: v.data, importo: v.importo, scontrino: !!v.file })));
+  const av = $('avvisi');
+  if (av) av.innerHTML = lim.length ? `<div class="info warn"><b>Oltre i limiti per le spese senza scontrino</b><ul>${lim.map(o => '<li>' + esc(L.testoLimite(o)) + '</li>').join('')}</ul>
+    Le spese senza documento oltre questi limiti di norma non sono rimborsabili: allega lo scontrino se ce l'hai.</div>` : '';
+}
+
+function preInvio() {
+  const r = richiesta();
+  const e = L.valida(r, { oggi: S.d.oggi, contoSalvato: !!S.d.conto && !S.modConto, storico: S.d.storico });
+  if (e.errori.length) {
+    finestra(`<h3>Manca ancora qualcosa</h3><div class="info bad" style="margin:10px 0 0"><ul>${e.errori.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>
+      <div class="azioni"><button class="btn prim" onclick="chiudi()">Ok, correggo</button></div>`);
+    return;
+  }
+  if (e.senzaScontrino) {
+    const lim = L.oltreLimiti(S.d.storico, r.voci);
+    finestra(`<h3>⚠️ ${e.senzaScontrino === 1 ? 'Una spesa è' : e.senzaScontrino + ' spese sono'} senza scontrino</h3>
+      <p>Senza un documento fiscale la spesa potrebbe <b>non essere contabilizzata né rimborsata</b>.</p>
+      <p class="small">La legge ammette rimborsi senza documento solo entro <b>${L.euro(L.LIMITI.giorno)} al giorno</b> e <b>${L.euro(L.LIMITI.mese)} al mese</b> (art. 17, c. 4, Codice del Terzo Settore).${lim.length ? ' <b style="color:var(--bad)">Questa richiesta supera i limiti.</b>' : ''}</p>
+      <p class="small muted">Se hai lo scontrino, anche solo una foto, allegalo ora: basta un minuto.</p>
+      <div class="azioni"><button class="btn" onclick="chiudi()">Allego lo scontrino</button><button class="btn prim" onclick="chiudi();invia()">Invia comunque</button></div>`, 'warn');
+    return;
+  }
+  invia();
+}
+async function invia() {
+  if (S.invio) return;
+  S.invio = true; const b = $('btnInvia'); b.disabled = true; b.textContent = 'Invio in corso…'; $('carica').classList.remove('hidden');
+  try {
+    const r = await call('invia', richiesta());
+    finestra(`<h3 style="color:var(--ok)">✓ Richiesta ${esc(r.codice)} inviata</h3>
+      <p>Totale <b>${L.euro(r.totale)}</b>. Gli organizzatori la controlleranno e riceverai un'email quando sarà approvata e quando partirà il bonifico.</p>
+      <div class="azioni"><button class="btn prim" onclick="chiudi();S.tab='mie';disegna()">Vedi le mie richieste</button></div>`);
+    S.voci = []; S.dich = {}; S.modConto = false; S.conto.iban = '';
+    await ricarica();
+  } catch (e) {
+    finestra(`<h3>Invio non riuscito</h3><p>${esc(e.message)}</p><div class="azioni"><button class="btn prim" onclick="chiudi()">Ok</button></div>`);
+  } finally {
+    S.invio = false; $('carica').classList.add('hidden'); const b2 = $('btnInvia'); if (b2) { b2.disabled = false; b2.textContent = 'Invia la richiesta'; }
+  }
+}
+async function ricarica() { const tab = S.tab; S.d = await call('avvio'); if (!S.voci.length) S.voci = [nuovaVoce()]; S.tab = tab; disegna(); }
+
+/* =====================================================================
+   LE MIE RICHIESTE
+   ===================================================================== */
+const SPIEGA = { Inviata: 'In attesa di controllo', Approvata: 'Approvata: bonifico in preparazione', Respinta: 'Respinta', Rimborsata: 'Rimborsata' };
+function vistaMie() {
+  const mie = S.d.richieste.filter(r => r.email === S.d.utente.email);
+  if (!mie.length) return `<div class="box vuoto">Non hai ancora inviato richieste.<br><br><button class="btn prim" onclick="S.tab='nuova';disegna()">Nuova richiesta</button></div>`;
+  const attesa = mie.filter(r => r.stato === 'Inviata' || r.stato === 'Approvata').reduce((s, r) => s + r.totale, 0);
+  const ricevuto = mie.filter(r => r.stato === 'Rimborsata').reduce((s, r) => s + r.totale, 0);
+  return `<div class="kpi"><div><b>${L.euro(attesa)}</b><span>in attesa di rimborso</span></div><div><b>${L.euro(ricevuto)}</b><span>già rimborsati</span></div></div>
+    ${mie.map(r => schedaRichiesta(r, false)).join('')}`;
+}
+function schedaRichiesta(r, org) {
+  const aperta = S.aperta === r.codice;
+  const conto = org && S.d.conti ? S.d.conti[r.email] : null;
+  return `<div class="ric">
+    <div class="testa" onclick="S.aperta=S.aperta==='${r.codice}'?null:'${r.codice}';disegna()">
+      <div><span class="cod">${org ? esc(r.nome) : esc(r.codice)}</span> <span class="chip ${r.stato}">${r.stato}</span>
+        ${r.senzaScontrino ? `<span class="chip warn">${r.senzaScontrino} senza scontrino</span>` : ''}</div>
+      <div class="imp">${L.euro(r.totale)}</div>
+      <div class="sub">${org ? esc(r.codice) + ' · ' : ''}inviata il ${ggOra(r.inviata)} · ${r.voci.length} ${r.voci.length === 1 ? 'spesa' : 'spese'}</div>
+      <div class="sub" style="text-align:right">${aperta ? '▲' : '▼'}</div>
+    </div>
+    ${aperta ? `<div class="corpo">
+      <table class="voci">${r.voci.map(v => `<tr><td style="white-space:nowrap">${gg(v.data)}</td><td><b>${esc(v.categoria)}</b><br>${esc(v.motivo)}</td>
+        <td class="n">${L.euro(v.importo)}</td><td class="n">${v.scontrino ? (org && v.link ? `<a href="${esc(v.link)}" target="_blank" rel="noopener">Scontrino</a>` : '✓ scontrino') : '<span style="color:var(--bad)">senza</span>'}</td></tr>`).join('')}</table>
+      <p class="small" style="margin:10px 0 0">${esc(SPIEGA[r.stato] || r.stato)}${r.stato === 'Rimborsata' && r.rimborsata ? ' il ' + gg(r.rimborsata) + (org && r.conto ? ' · da ' + esc(r.conto) : '') : ''}${r.motivoRifiuto ? ' · <b>Motivo:</b> ' + esc(r.motivoRifiuto) : ''}</p>
+      ${r.avvisi ? `<div class="info warn small" style="margin:10px 0 0">${esc(r.avvisi)}</div>` : ''}
+      ${org ? `<p class="small" style="margin:10px 0 0">${esc(r.email)} · Bonifico a: ${conto ? '<b>' + esc(conto.intestatario) + '</b> <span class="iban">' + esc(conto.iban) + '</span> <button class="btn ghost small" onclick="copia(\'' + esc(L.normalizzaIban(conto.iban)) + '\')">Copia IBAN</button>' : '<span style="color:var(--bad)">nessun conto salvato</span>'}</p>
+        ${r.gestitaDa ? `<p class="small muted" style="margin:4px 0 0">Gestita da ${esc(r.gestitaDa)}</p>` : ''}
+        ${r.note ? `<p class="small" style="margin:4px 0 0"><b>Nota:</b> ${esc(r.note)}</p>` : ''}
+        <div class="azioni">${azioni(r)}</div>` : ''}
+    </div>` : ''}
+  </div>`;
+}
+function copia(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('IBAN copiato'), () => toast(t)); }
+
+/* =====================================================================
+   IL MIO CONTO
+   ===================================================================== */
+function vistaConto() {
+  const c = S.d.conto;
+  return `<div class="info">Il conto su cui ricevi i rimborsi. Lo vedono solo gli organizzatori.</div>
+    ${c && !S.modConto ? `<div class="box"><p style="margin:0 0 6px"><b>${esc(c.intestatario)}</b></p><span class="iban">${esc(c.iban)}</span>
+      <div class="azioni"><button class="btn" onclick="S.modConto=true;S.conto={intestatario:S.d.conto.intestatario,iban:''};disegna()">Cambia conto</button></div></div>`
+    : `<div class="box">${campiConto()}<div class="azioni">${c ? '<button class="btn ghost" onclick="S.modConto=false;disegna()">Annulla</button>' : ''}
+      <button class="btn prim" onclick="salvaConto()">Salva il conto</button></div></div>`}`;
+}
+async function salvaConto() {
+  if (!L.ibanValido(S.conto.iban)) { toast('IBAN non valido: controllalo.'); return; }
+  try { S.d.conto = await call('salvaConto', { intestatario: S.conto.intestatario, iban: L.normalizzaIban(S.conto.iban) }); S.modConto = false; S.conto.iban = ''; toast('Conto salvato'); disegna(); }
+  catch (e) { toast(e.message); }
+}
+
+/* =====================================================================
+   GESTIONE (organizzatori)
+   ===================================================================== */
+function vistaGestione() {
+  const tutte = S.d.richieste;
+  const somma = f => tutte.filter(f).reduce((s, r) => s + r.totale, 0);
+  const persone = {};
+  tutte.forEach(r => {
+    const p = persone[r.email] = persone[r.email] || { email: r.email, nome: r.nome, attesa: 0, approvato: 0, rimborsato: 0, n: 0 };
+    p.n++;
+    if (r.stato === 'Inviata') p.attesa += r.totale;
+    if (r.stato === 'Approvata') p.approvato += r.totale;
+    if (r.stato === 'Rimborsata') p.rimborsato += r.totale;
+  });
+  const elenco = Object.values(persone).sort((a, b) => (b.attesa + b.approvato) - (a.attesa + a.approvato) || a.nome.localeCompare(b.nome));
+  const filtrate = tutte.filter(r =>
+    (!S.fPersona || r.email === S.fPersona) &&
+    (S.fStato === 'tutte' || (S.fStato === 'da gestire' ? (r.stato === 'Inviata' || r.stato === 'Approvata') : r.stato === S.fStato)) &&
+    (!S.cerca || (r.codice + ' ' + r.nome + ' ' + r.voci.map(v => v.motivo + ' ' + v.categoria).join(' ')).toLowerCase().includes(S.cerca.toLowerCase())));
+  return `
+  <div class="kpi">
+    <div><b>${L.euro(somma(r => r.stato === 'Inviata'))}</b><span>da controllare</span></div>
+    <div><b>${L.euro(somma(r => r.stato === 'Approvata'))}</b><span>approvati, da pagare</span></div>
+    <div><b>${L.euro(somma(r => r.stato === 'Rimborsata'))}</b><span>rimborsati in totale</span></div>
+    <div><b>${L.euro(somma(r => r.stato === 'Rimborsata' && r.conto === 'Silvio (personale)'))}</b><span>anticipati da Silvio</span></div>
+  </div>
+  <h2 class="sez" style="margin-top:6px">Per persona <span class="small muted" style="font-weight:400">· tocca una riga per filtrare</span></h2>
+  <table class="persone"><tr><th>Persona</th><th class="n">Da controllare</th><th class="n">Da pagare</th><th class="n">Rimborsato</th></tr>
+    ${elenco.map(p => `<tr class="cl ${S.fPersona === p.email ? 'sel' : ''}" onclick="S.fPersona=S.fPersona==='${p.email}'?'':'${p.email}';disegna()">
+      <td><b>${esc(p.nome)}</b> <span class="muted small">(${p.n})</span></td><td class="n">${p.attesa ? L.euro(p.attesa) : '–'}</td><td class="n">${p.approvato ? '<b>' + L.euro(p.approvato) + '</b>' : '–'}</td><td class="n">${p.rimborsato ? L.euro(p.rimborsato) : '–'}</td></tr>`).join('') || '<tr><td colspan="4" class="vuoto">Nessuna richiesta.</td></tr>'}
+  </table>
+  <h2 class="sez">Richieste</h2>
+  <div class="filtri">
+    <select onchange="S.fPersona=this.value;disegna()"><option value="">Tutte le persone</option>${elenco.map(p => `<option value="${esc(p.email)}"${S.fPersona === p.email ? ' selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>
+    <select onchange="S.fStato=this.value;disegna()">${['da gestire', 'tutte'].concat(L.STATI).map(s => `<option value="${s}"${S.fStato === s ? ' selected' : ''}>${s === 'da gestire' ? 'Da gestire (inviate e approvate)' : s === 'tutte' ? 'Tutti gli stati' : s}</option>`).join('')}</select>
+    <input type="search" placeholder="Cerca codice, nome, motivo…" value="${esc(S.cerca)}" oninput="S.cerca=this.value;clearTimeout(window._c);window._c=setTimeout(()=>{disegna();const i=document.querySelector('.filtri input');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)">
+  </div>
+  ${filtrate.map(r => schedaRichiesta(r, true)).join('') || '<div class="box vuoto">Nessuna richiesta con questi filtri.</div>'}
+  ${S.d.urlFoglio ? `<p class="small muted" style="margin-top:18px">Tutti i dati sono nel foglio <a href="${esc(S.d.urlFoglio)}" target="_blank" rel="noopener">ClassLab - Spese</a> (Drive › ClassLab – Gestione › Spese).</p>` : ''}`;
+}
+function azioni(r) {
+  const b = [];
+  if (r.stato === 'Inviata') b.push(`<button class="btn verde small" onclick="decidi('${r.codice}','approva')">✓ Approva</button>`);
+  if (r.stato === 'Approvata') b.push(`<button class="btn prim small" onclick="chiediRimborso('${r.codice}')">💶 Segna come rimborsata</button>`);
+  if (r.stato === 'Inviata' || r.stato === 'Approvata') b.push(`<button class="btn rosso small" onclick="chiediRifiuto('${r.codice}')">Respingi</button>`);
+  if (r.stato !== 'Inviata') b.push(`<button class="btn ghost small" onclick="if(confirm('Riportare ${r.codice} allo stato Inviata?'))decidi('${r.codice}','riapri')">Riporta a «Inviata»</button>`);
+  b.push(`<button class="btn ghost small" onclick="chiediNota('${r.codice}')">Nota interna</button>`);
+  return b.join('');
+}
+function trova(c) { return S.d.richieste.find(r => r.codice === c); }
+function chiediRifiuto(c) {
+  finestra(`<h3>Respingi ${c}</h3><p class="small">Il motivo arriva via email a ${esc(trova(c).nome)}.</p>
+    <textarea id="mot" rows="3" placeholder="Es. spesa non concordata prima con gli organizzatori"></textarea>
+    <div class="azioni"><button class="btn ghost" onclick="chiudi()">Annulla</button><button class="btn rosso" onclick="decidi('${c}','respingi',{motivo:$('mot').value})">Respingi e avvisa</button></div>`);
+  setTimeout(() => $('mot').focus(), 50);
+}
+function chiediRimborso(c) {
+  const r = trova(c);
+  finestra(`<h3>Rimborso ${c}</h3><p><b>${esc(r.nome)}</b> · ${L.euro(r.totale)}</p>
+    <label class="campo">Da quale conto è partito il bonifico?</label>
+    <select id="rConto">${L.CONTI.map(x => `<option>${x}</option>`).join('')}</select>
+    <label class="campo" style="margin-top:10px">Data del bonifico</label><input type="date" id="rData" value="${S.d.oggi}" max="${S.d.oggi}">
+    <p class="small muted">${esc(r.nome)} riceverà un'email di conferma.</p>
+    <div class="azioni"><button class="btn ghost" onclick="chiudi()">Annulla</button><button class="btn prim" onclick="decidi('${c}','rimborsa',{conto:$('rConto').value,data:$('rData').value})">Conferma rimborso</button></div>`);
+}
+function chiediNota(c) {
+  finestra(`<h3>Nota interna · ${c}</h3><p class="small muted">Visibile solo agli organizzatori.</p><textarea id="nota" rows="3">${esc(trova(c).note || '')}</textarea>
+    <div class="azioni"><button class="btn ghost" onclick="chiudi()">Annulla</button><button class="btn prim" onclick="decidi('${c}','nota',{testo:$('nota').value})">Salva</button></div>`);
+}
+async function decidi(c, azione, d) {
+  d = Object.assign({ atteso: trova(c).stato }, d || {});
+  $('carica').classList.remove('hidden');
+  try {
+    const r = await call('decidi', c, azione, d);
+    chiudi(); toast({ approva: 'Approvata: email inviata', respingi: 'Respinta: email inviata', rimborsa: 'Rimborso registrato: email inviata', riapri: 'Riportata a «Inviata»', nota: 'Nota salvata' }[azione] || r.stato);
+    S.aperta = c; await ricarica();
+  } catch (e) { toast(e.message); }
+  finally { $('carica').classList.add('hidden'); }
+}
+
+/* ---------- avvio ---------- */
+if (DEMO) {
+  const vol = /demo=volontario/.test(location.search);
+  $('demoBar').innerHTML = 'Modalità prova: dati inventati, niente viene salvato. Vista ' + (vol ? 'volontario · <a href="?demo">passa a organizzatore</a>' : 'organizzatore · <a href="?demo=volontario">passa a volontario</a>');
+  $('demoBar').classList.remove('hidden');
+  $('who').textContent = vol ? 'mario.rossi@classlab.it' : 'silvio.ambrosio@classlab.it';
+  carica();
+} else if (!API) {
+  mostraLogin('Pagina non ancora collegata allo script (manca API_URL in spese/config.js).');
+} else {
+  TeamAuth.avvia({
+    api: API,
+    onLogin: mostraLogin,
+    onAccesso: (p) => { $('who').innerHTML = esc(p.email || '') + '<button type="button" onclick="TeamAuth.esci()">Esci</button>'; carica(); },
+    onBusy: (a) => $('carica').classList.toggle('hidden', !a)
+  });
+}
+</script>
+</body>
+</html>
