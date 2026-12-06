@@ -13,6 +13,7 @@ Si aggiorna caricando i file in questo repository: GitHub Pages pubblica da solo
 | Posta @classlab.it | Google Workspace. Non toccare i record MX |
 | Iscrizioni delle scuole | Foglio Google, tramite uno script Apps Script (schede "Richieste" e "Classi") |
 | Gestionale turni, checklist materiali, permessi | Pagine riservate, con script Apps Script e fogli Google |
+| Anagrafica del team | Foglio "ClassLab – Anagrafica" con il suo script Apps Script (`docs/anagrafica/`) |
 | News (rassegna stampa) | Foglio "ClassLab – Rassegna stampa" con il suo script Apps Script; immagini nella cartella "Rassegna stampa – immagini" del Drive condiviso |
 
 ## Cosa modificare per cambiare i contenuti
@@ -43,6 +44,7 @@ Dopo aver modificato un file JavaScript o CSS, cambia il numero dopo `?v=` nelle
 - `assets/js/team-auth.js`: accesso con Google usato da tutte le pagine riservate.
 - `area-team.html`: punto di ingresso dell'area riservata.
 - `turni/`: gestionale turni. `materiali/`: checklist materiali. `permessi/`: gestione livelli di accesso.
+- `anagrafica/`: una scheda per ogni persona del team (solo livello 1). Script e istruzioni in `docs/anagrafica/`.
 - `news/`: archivio pubblico e pagina della singola notizia. `news-editor/`: editor riservato.
 - `rassegna-stampa/` e `rassegna-stampa-editor/`: solo pagine di inoltro ai nuovi indirizzi (vecchi link).
 - `docs/rassegna-stampa/`: script Apps Script delle news, schema del foglio e prove in locale.
@@ -61,6 +63,16 @@ L'accesso è con Google ed è limitato agli account **@classlab.it**. I controll
 | 5 | Sola visualizzazione | Predefinito per chi ha un account @classlab.it ma non è nella scheda "Ruoli" |
 
 I livelli si cambiano dalla pagina `/permessi/`, visibile solo a Silvio, Giulio e info@classlab.it.
+
+## Anagrafica
+
+Pagina **/anagrafica/** (scheda "Anagrafica" in area team), solo per il **livello 1**.
+Dall'elenco si vedono solo nome e cognome; cliccando un nome si apre la scheda con tipo (volontario, socio, entrambi, studente FSL, altro), qualifica di peer educator (data e ambito: biologia, fisica o entrambi), ore di attività all'anno e note.
+Il pulsante **Importa da turni e email** crea le schede partendo dalle email @classlab.it e dai nomi segnati nei turni.
+
+- **Controllo:** lo script "ClassLab - Anagrafica" accetta solo il livello 1, letto dallo script dei turni (pagina /permessi/).
+- **Messa online e modifiche allo script:** `docs/anagrafica/LEGGIMI.md`. Indirizzo dello script in `anagrafica/config.js`.
+- **Prove:** `/anagrafica/?demo` (dati inventati, niente viene salvato); `node docs/anagrafica/test-locale.js` (script).
 
 ## News (rassegna stampa)
 

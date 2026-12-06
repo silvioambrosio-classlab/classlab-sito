@@ -66,6 +66,15 @@ window.AREA_TEAM = [
     livelli: [1, 2, 3, 4]
   },
   {
+    titolo: "Anagrafica",
+    descrizione: "Una scheda per ogni persona: tipo, qualifica di peer educator, ore di attività, note.",
+    link: "/anagrafica/",
+    icona: "persone",
+    nuovaScheda: false,
+    // solo gestori (il controllo vero lo fa lo script "ClassLab - Anagrafica")
+    livelli: [1]
+  },
+  {
     titolo: "Permessi del team",
     descrizione: "Chi vede cosa: cambia il livello di accesso di ogni persona.",
     link: "/permessi/",

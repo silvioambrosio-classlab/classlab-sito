@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anagrafica · ClassLab</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14365f">
+<link rel="icon" href="../assets/img/favicon.png">
+<link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+<link rel="preload" href="../assets/fonts/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  @font-face{font-family:"Montserrat";src:url("../assets/fonts/montserrat-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+  :root{
+    --navy:#14365f; --blu:#0b77b8; --cielo:#e3f2fc; --arancio:#f29a2e;
+    --bg:#f6f9fc; --card:#fff; --ink:#0f172a; --testo:#334155; --muted:#64748b; --line:#e2e8f0;
+    --bad:#b42318; --bad-bg:#fdecea; --ok:#2f7d3b; --ok-bg:#e7f5ea; --r:14px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:"Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--testo);font-size:15px;line-height:1.45}
+  button,select,input,textarea{font:inherit}
+  .hidden{display:none!important}
+  .wrap{max-width:1020px;margin:0 auto;padding:0 16px}
+
+  #login,#negato{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card-c{background:#fff;border:1px solid var(--line);border-radius:22px;max-width:420px;width:100%;padding:32px 24px;text-align:center;box-shadow:0 10px 30px rgba(20,54,95,.08)}
+  .card-c img{width:84px;height:84px;border-radius:20px}
+  .card-c h1{font-size:23px;margin:14px 0 6px;color:var(--ink)}
+  .card-c p{color:var(--muted);margin:0 0 22px}
+  .card-c a{color:var(--blu);font-size:14px}
+  #gbtn{display:flex;justify-content:center;min-height:44px}
+  #loginErr{color:var(--bad);font-size:14px;margin-top:14px;min-height:1em}
+
+  .demo{background:var(--arancio);color:#1f1300;text-align:center;font-size:13px;font-weight:600;padding:5px 10px}
+  header.top{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff}
+  .bar{display:flex;align-items:center;gap:12px;padding:14px 0}
+  .bar a.back{color:#fff;opacity:.8;text-decoration:none;font-size:18px}
+  .bar h1{font-size:18px;margin:0;flex:1;color:#fff}
+  .bar h1 small{opacity:.7;font-weight:500;margin-left:6px}
+  .who{font-size:13px;text-align:right;opacity:.9}
+  .who button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:999px;padding:4px 10px;margin-left:6px;cursor:pointer}
+
+  main.wrap{padding-top:18px;padding-bottom:80px}
+  .info{background:var(--cielo);color:var(--navy);border-radius:var(--r);padding:12px 16px;font-size:14px;margin-bottom:16px}
+  .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  .tools input[type=search]{flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .conta{font-size:13px;color:var(--muted);margin:0 0 10px}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer;color:var(--ink);white-space:nowrap}
+  .btn:hover{border-color:#c4ccd8}
+  .btn.prim{background:var(--blu);border-color:var(--blu);color:#fff}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+  .btn.danger{color:var(--bad)}
+  .btn.rosso{background:var(--bad);border-color:var(--bad);color:#fff}
+
+  /* elenco: solo nome e cognome */
+  .elenco{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  .nome{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;text-align:left;cursor:pointer;color:var(--ink);font-weight:600;display:flex;align-items:center;gap:10px;transition:border-color .15s,box-shadow .15s}
+  .nome:hover,.nome:focus-visible{border-color:var(--blu);box-shadow:0 0 0 1px var(--blu);outline:none}
+  .iniz{flex:none;width:34px;height:34px;border-radius:50%;background:var(--cielo);color:var(--navy);display:grid;place-items:center;font-size:13px;font-weight:700}
+  .nome span.t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vuoto{text-align:center;color:var(--muted);padding:30px 10px;background:#fff;border:1px dashed var(--line);border-radius:var(--r)}
+
+  /* finestra */
+  .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;padding:5vh 14px;z-index:20;overflow:auto}
+  .modal-bg.on{display:flex}
+  .modal{background:#fff;border-radius:18px;max-width:520px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+  .modal.wide{max-width:680px}
+  .modal h2{margin:0 0 4px;font-size:20px;color:var(--ink)}
+  .modal .sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+  dl.scheda{margin:0;display:grid;grid-template-columns:minmax(130px,auto) 1fr;gap:0;border-top:1px solid var(--line)}
+  dl.scheda dt,dl.scheda dd{padding:9px 0;border-bottom:1px solid var(--line);margin:0}
+  dl.scheda dt{font-size:13px;color:var(--muted);font-weight:600;padding-right:12px}
+  dl.scheda dd{color:var(--ink)}
+  dl.scheda dd.note{white-space:pre-wrap}
+  dl.scheda .no{color:var(--muted)}
+  .tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;background:var(--cielo);color:var(--navy)}
+  .tag.ok{background:var(--ok-bg);color:var(--ok)}
+  .meta{font-size:12px;color:var(--muted);margin-top:12px}
+  @media (max-width:480px){dl.scheda{grid-template-columns:1fr}dl.scheda dt{border-bottom:0;padding-bottom:0}}
+
+  .campi{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  .campo{margin-bottom:12px}
+  .campo.tutta{grid-column:1/-1}
+  .campo label{display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:4px}
+  .campo small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+  .campo input,.campo select,.campo textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  .campo textarea{min-height:90px;resize:vertical}
+  .riquadro{grid-column:1/-1;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px 12px 0;margin-bottom:12px}
+  .riquadro .campi{gap:0 12px}
+  details.altro{grid-column:1/-1;margin-bottom:12px}
+  details.altro summary{cursor:pointer;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:8px}
+  @media (max-width:480px){.campi{grid-template-columns:1fr}}
+  .m-az{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  .m-az .sx{margin-right:auto}
+  .err{color:var(--bad);font-size:13.5px;min-height:1em;margin-top:6px}
+
+  /* import */
+  .imp{border:1px solid var(--line);border-radius:12px;max-height:52vh;overflow:auto}
+  .imp-r{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) 170px;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+  .imp-r:last-child{border-bottom:0}
+  .imp-r input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;min-width:0}
+  .imp-r .fonte{font-size:11.5px;color:var(--muted);text-align:right;line-height:1.3}
+  .imp-r.off input[type=text]{opacity:.45}
+  @media (max-width:560px){.imp-r{grid-template-columns:auto 1fr 1fr}.imp-r .fonte{grid-column:2/-1;text-align:left}}
+
+  #busy{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--arancio),var(--blu));display:none;z-index:30;animation:b 1s linear infinite;background-size:200% 100%}
+  @keyframes b{to{background-position:-200% 0}}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;display:none;z-index:40;max-width:92vw;text-align:center}
+  .toast.err{background:var(--bad)}
+</style>
+</head>
+<body>
+<div id="busy"></div>
+
+<section id="login" class="hidden">
+  <div class="card-c">
+    <img src="../turni/icona-192.png" alt="">
+    <h1>Anagrafica</h1>
+    <p>Accedi con il tuo account Google <b>@classlab.it</b>.</p>
+    <div id="gbtn"></div>
+    <div id="loginErr"></div>
+    <p style="margin:18px 0 0"><a href="../area-team.html">← Torna all'area team</a></p>
+  </div>
+</section>
+
+<section id="negato" class="hidden">
+  <div class="card-c">
+    <img src="../turni/icona-192.png" alt="">
+    <h1>Accesso riservato</h1>
+    <p id="negatoMsg">Questa pagina è riservata ai gestori (livello 1).</p>
+    <p style="margin:0"><a href="../area-team.html">← Torna all'area team</a></p>
+  </div>
+</section>
+
+<div id="app" class="hidden">
+  <div id="demoBar" class="demo hidden">Modalità prova: dati inventati, niente viene salvato.</div>
+  <header class="top">
+    <div class="wrap">
+      <div class="bar">
+        <a class="back" href="../area-team.html" title="Area team">←</a>
+        <h1>Anagrafica<small>Area team</small></h1>
+        <div class="who" id="who"></div>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="main"></main>
+</div>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="../turni/config.js"></script>
+<script src="config.js?v=1"></script>
+<script src="../assets/js/team-auth.js?v=bba1f888"></script>
+<script src="demo.js?v=1"></script>
+<script>
+/* =====================================================================
+   CLASSLAB · ANAGRAFICA — una scheda per ogni persona del team
+   ---------------------------------------------------------------------
+   Script: docs/anagrafica/Code.gs ("ClassLab - Anagrafica"), indirizzo in config.js.
+   Il controllo vero è sul server: solo il livello 1 legge e scrive.
+   L'import dei nomi legge dallo script dei turni (turni/config.js):
+   elencoPermessi (email e nome nei turni) e getDati (nomi segnati ai turni).
+   Prova senza login: /anagrafica/?demo
+   ===================================================================== */
+const DEMO = new URLSearchParams(location.search).has('demo');
+const API_URL = (window.ANAGRAFICA_CONFIG || {}).API_URL;
+const TURNI_API = (window.TURNI_CONFIG || {}).API_URL;
+const S = { dati:null, cerca:'', imp:null };
+const $ = id => document.getElementById(id);
+
+/* ---------- login e server: vedi ../assets/js/team-auth.js (stessa sessione delle altre pagine) ---------- */
+function mostra(id){ ['login','negato','app'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
+function mostraLogin(msg){ mostra('login'); $('loginErr').textContent = msg || ''; }
+function negato(msg){ $('negatoMsg').textContent = msg; mostra('negato'); }
+function busy(on){ $('busy').style.display = on ? 'block' : 'none'; }
+function onAccesso(p){
+  $('who').innerHTML = esc(p.email || '') + (DEMO ? '' : '<button type="button" onclick="TeamAuth.esci()">Esci</button>');
+  carica();
+}
+const call = (fn, ...args) => DEMO ? conBusy(AnagraficaDemo[fn](...args)) : TeamAuth.chiama(fn, ...args);
+function conBusy(pr){ busy(true); return pr.finally(() => busy(false)); }
+
+/** Chiamata allo script dei turni con la stessa sessione (solo per l'import). */
+function chiamaTurni(fn, ...args){
+  if (DEMO) return AnagraficaDemo.turni(fn);
+  const tok = TeamAuth.token();
+  if (!TURNI_API || !TeamAuth.valido(tok)) return Promise.reject(new Error('Sessione scaduta: accedi di nuovo.'));
+  return fetch(TURNI_API, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ token: tok, fn, args }) })
+    .then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.errore || 'Errore'); return j.dati; });
+}
+
+async function carica(){
+  try { S.dati = await call('elenco'); mostra('app'); render(); }
+  catch(e){
+    if (e.auth) return;
+    negato(/riservat|livello/i.test(e.message) ? 'Questa pagina è riservata ai gestori (livello 1).' : 'Impossibile caricare l\'anagrafica: ' + e.message);
+  }
+}
+
+/* ---------- utilità ---------- */
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+function toast(t, err){ const el = $('toast'); el.textContent = t; el.className = 'toast' + (err ? ' err' : ''); el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', err ? 6000 : 3000); }
+function nomeCompleto(p){ return (p.nome + ' ' + p.cognome).trim(); }
+function iniziali(p){ return ((p.nome[0] || '') + (p.cognome[0] || '')).toUpperCase(); }
+function dataIt(s){ const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : s; }
+function persona(id){ return S.dati.persone.find(p => p.id === id); }
+function oggi(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+
+/* ---------- elenco ---------- */
+function render(){
+  $('main').innerHTML = `
+    <div class="info">Una scheda per ogni persona del team. Dall'elenco si vede solo nome e cognome: <b>clicca su un nome</b> per aprire la scheda completa.</div>
+    <div class="tools">
+      <input type="search" id="cerca" placeholder="Cerca per nome o cognome…" value="${esc(S.cerca)}" oninput="S.cerca=this.value; renderLista()">
+      <button class="btn" type="button" onclick="avviaImport()">Importa da turni e email</button>
+      <button class="btn prim" type="button" onclick="apriModifica()">+ Nuova scheda</button>
+    </div>
+    <p class="conta" id="conta"></p>
+    <div id="lista"></div>`;
+  renderLista();
+}
+function renderLista(){
+  const q = norm(S.cerca);
+  const lista = S.dati.persone.filter(p => !q || norm(p.nome + ' ' + p.cognome + ' ' + p.cognome + ' ' + p.nome).includes(q));
+  const tot = S.dati.persone.length;
+  $('conta').textContent = tot ? (q ? lista.length + ' di ' + tot + ' persone' : tot + (tot === 1 ? ' persona' : ' persone')) : '';
+  $('lista').innerHTML = !tot
+    ? `<div class="vuoto">Nessuna scheda ancora. Premi <b>Importa da turni e email</b> per partire dai nomi che ci sono già, oppure <b>+ Nuova scheda</b>.</div>`
+    : !lista.length ? '<div class="vuoto">Nessuna persona trovata.</div>'
+    : `<div class="elenco">${lista.map(p => `<button type="button" class="nome" onclick="apriScheda('${p.id}')"><span class="iniz" aria-hidden="true">${esc(iniziali(p))}</span><span class="t">${esc(nomeCompleto(p))}</span></button>`).join('')}</div>`;
+}
+
+/* ---------- scheda (sola lettura) ---------- */
+function riga(et, val, cls){ return `<dt>${et}</dt><dd class="${cls || ''}">${val}</dd>`; }
+function nd(){ return '<span class="no">—</span>'; }
+function apriScheda(id){
+  const p = persona(id); if (!p) return;
+  const peer = p.peer === 'Sì';
+  apriModal(`
+    <h2>${esc(nomeCompleto(p))}</h2>
+    <p class="sub">${p.tipo ? esc(p.tipo) : 'Tipo non indicato'}</p>
+    <dl class="scheda">
+      ${riga('Nome', esc(p.nome) || nd())}
+      ${riga('Cognome', esc(p.cognome) || nd())}
+      ${riga('Tipo', p.tipo ? `<span class="tag">${esc(p.tipo)}</span>` : nd())}
+      ${riga('Peer educator', peer ? '<span class="tag ok">Sì</span>' : 'No')}
+      ${peer ? riga('Qualifica acquisita il', p.peer_data ? esc(dataIt(p.peer_data)) : nd()) : ''}
+      ${peer ? riga('Ambito', p.peer_ambito ? esc(p.peer_ambito) : nd()) : ''}
+      ${riga('Ore di attività all\'anno', p.ore_anno ? esc(p.ore_anno.replace('.', ',')) + ' ore' : nd())}
+      ${riga('Note', p.note ? esc(p.note) : nd(), 'note')}
+      ${p.email ? riga('Email', `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`) : ''}
+      ${p.nome_turni ? riga('Nome nei turni', esc(p.nome_turni)) : ''}
+    </dl>
+    <div class="meta">Ultima modifica: ${esc(p.modificata_il ? dataIt(p.modificata_il) + p.modificata_il.slice(10, 16) : '')}${p.modificata_da ? ' · ' + esc(p.modificata_da) : ''}</div>
+    <div class="m-az">
+      <button class="btn danger sx" type="button" onclick="chiediElimina('${p.id}')">Elimina</button>
+      <button class="btn ghost" type="button" onclick="chiudi()">Chiudi</button>
+      <button class="btn prim" type="button" onclick="apriModifica('${p.id}')">Modifica</button>
+    </div>`);
+}
+
+/* ---------- modifica / nuova ---------- */
+function opzioni(lista, val, vuota){
+  return (vuota ? `<option value="">${vuota}</option>` : '') + lista.map(o => `<option${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('');
+}
+function apriModifica(id){
+  const p = id ? persona(id) : { nome:'', cognome:'', email:'', nome_turni:'', tipo:'', peer:'No', peer_data:'', peer_ambito:'', ore_anno:'', note:'' };
+  if (!p) return;
+  const o = S.dati.opzioni;
+  apriModal(`
+    <h2>${id ? 'Modifica ' + esc(nomeCompleto(p)) : 'Nuova scheda'}</h2>
+    <p class="sub">I campi con il menu si scelgono dall'elenco, gli altri si scrivono.</p>
+    <form id="f" onsubmit="inviaModifica(event, '${id || ''}')" novalidate>
+      <div class="campi">
+        <div class="campo"><label for="fNome">Nome</label><input id="fNome" maxlength="60" autocomplete="off" required value="${esc(p.nome)}"></div>
+        <div class="campo"><label for="fCognome">Cognome</label><input id="fCognome" maxlength="60" autocomplete="off" value="${esc(p.cognome)}"></div>
+        <div class="campo tutta"><label for="fTipo">Tipo</label>
+          <select id="fTipo">${opzioni(o.tipo, p.tipo, '— scegli —')}</select>
+          <small>Volontario, socio, entrambi, studente FSL o altro.</small></div>
+        <div class="riquadro">
+          <div class="campi">
+            <div class="campo tutta"><label for="fPeer">Qualifica di peer educator</label>
+              <select id="fPeer" onchange="mostraPeer()">${opzioni(o.peer, p.peer || 'No')}</select></div>
+            <div class="campo peer"><label for="fPeerData">Acquisita il</label>
+              <input id="fPeerData" type="date" max="${oggi()}" value="${esc(p.peer_data)}"></div>
+            <div class="campo peer"><label for="fAmbito">Ambito</label>
+              <select id="fAmbito">${opzioni(o.peer_ambito, p.peer_ambito, '— scegli —')}</select></div>
+          </div>
+        </div>
+        <div class="campo tutta"><label for="fOre">Ore di attività all'anno</label>
+          <input id="fOre" inputmode="decimal" maxlength="7" placeholder="es. 40" value="${esc(String(p.ore_anno || '').replace('.', ','))}"></div>
+        <div class="campo tutta"><label for="fNote">Note</label>
+          <textarea id="fNote" maxlength="2000">${esc(p.note)}</textarea></div>
+        <details class="altro">
+          <summary>Collegamenti (email e nome nei turni)</summary>
+          <div class="campi">
+            <div class="campo"><label for="fEmail">Email</label><input id="fEmail" type="email" maxlength="120" autocomplete="off" value="${esc(p.email)}"></div>
+            <div class="campo"><label for="fTurni">Nome nei turni</label><input id="fTurni" maxlength="40" autocomplete="off" placeholder="es. Anna D." value="${esc(p.nome_turni)}">
+              <small>Come compare nel foglio turni.</small></div>
+          </div>
+        </details>
+      </div>
+      <div class="err" id="fErr"></div>
+      <div class="m-az">
+        <button class="btn ghost" type="button" onclick="${id ? `apriScheda('${id}')` : 'chiudi()'}">Annulla</button>
+        <button class="btn prim" type="submit" id="fOk">Salva</button>
+      </div>
+    </form>`);
+  mostraPeer();
+  $('fNome').focus();
+}
+function mostraPeer(){
+  const si = $('fPeer').value === 'Sì';
+  document.querySelectorAll('.campo.peer').forEach(el => el.classList.toggle('hidden', !si));
+}
+async function inviaModifica(ev, id){
+  ev.preventDefault();
+  const v = x => $(x).value.trim();
+  const dati = { id, nome: v('fNome'), cognome: v('fCognome'), tipo: v('fTipo'), peer: v('fPeer'),
+    peer_data: v('fPeerData'), peer_ambito: v('fAmbito'), ore_anno: v('fOre').replace(',', '.'),
+    note: $('fNote').value, email: v('fEmail'), nome_turni: v('fTurni') };
+  const err = $('fErr');
+  if (!dati.nome){ err.textContent = 'Scrivi almeno il nome.'; $('fNome').focus(); return; }
+  if (dati.ore_anno && !/^\d+(\.\d+)?$/.test(dati.ore_anno)){ err.textContent = 'Ore di attività: scrivi un numero, per esempio 40.'; $('fOre').focus(); return; }
+  if (dati.peer === 'Sì' && $('fPeerData').validity.badInput){ err.textContent = 'Data della qualifica non valida.'; return; }
+  const btn = $('fOk'); btn.disabled = true; err.textContent = '';
+  try {
+    S.dati = await call('salva', dati);
+    renderLista();
+    apriScheda(S.dati.salvata || id);
+    toast(id ? 'Scheda aggiornata.' : 'Scheda creata.');
+  } catch(e){ err.textContent = e.message; btn.disabled = false; }
+}
+
+/* ---------- elimina ---------- */
+function chiediElimina(id){
+  const p = persona(id);
+  apriModal(`
+    <h2>Eliminare la scheda di ${esc(nomeCompleto(p))}?</h2>
+    <p style="margin:8px 0 0">La scheda sparisce dall'anagrafica. Una copia dei dati resta nel registro delle modifiche del foglio.</p>
+    <div class="m-az">
+      <button class="btn ghost" type="button" onclick="apriScheda('${id}')">Annulla</button>
+      <button class="btn rosso" type="button" onclick="elimina('${id}')">Elimina</button>
+    </div>`);
+}
+async function elimina(id){
+  const nome = nomeCompleto(persona(id));
+  try { S.dati = await call('elimina', id); chiudi(); renderLista(); toast('Scheda di ' + nome + ' eliminata.'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ---------- import da turni ed email ----------
+   1. email dei permessi (nome.cognome@classlab.it → Nome Cognome, con il nome nei turni)
+   2. nomi segnati nei turni: se "Anna D." corrisponde a una sola persona già trovata, la collega;
+      altrimenti diventa una scheda nuova (nome e cognome si possono correggere prima di importare).
+   Chi ha già una scheda non viene riproposto. */
+function maiuscola(s){ return s.split(/([\s'-])/).map(x => x ? x[0].toUpperCase() + x.slice(1).toLowerCase() : x).join(''); }
+function daEmail(email){
+  const loc = String(email || '').split('@')[0];
+  const parti = loc.split(/[._]/).filter(Boolean);
+  if (parti.length < 2 || /\d/.test(loc)) return null; // info@, segreteria@, account senza nome.cognome
+  return { nome: maiuscola(parti[0]), cognome: maiuscola(parti.slice(1).join(' ')) };
+}
+function uguale(x, d){
+  return (d.email && x.email && x.email === d.email) ||
+    (d.cognome && norm(x.nome + ' ' + x.cognome) === norm(d.nome + ' ' + d.cognome)) ||
+    (d.nome_turni && norm(x.nome_turni) === norm(d.nome_turni));
+}
+function nomiDeiTurni(dati){
+  const set = new Map();
+  const add = n => {
+    n = String(n || '').replace(/\s+/g, ' ').trim();
+    if (!/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'’. -]{1,39}$/.test(n) || /^(libero|libera|vuoto|da affiancare|affiancare|nessuno)$/i.test(n)) return;
+    if (!set.has(norm(n))) set.set(norm(n), n);
+  };
+  (dati.team || []).forEach(add);
+  (dati.giornate || []).forEach(g => (g.turni || []).forEach(t => (t.posti || []).forEach(p => (p.persone || []).forEach(add))));
+  return [...set.values()];
+}
+function candidati(persone, permessi, turni){
+  const c = [];
+  ((permessi && permessi.utenti) || []).forEach(u => {
+    const n = daEmail(u.email); if (!n) return;
+    c.push({ nome: n.nome, cognome: n.cognome, email: u.email, nome_turni: u.nome || '', fonte: 'email' + (u.nome ? ' e turni' : '') });
+  });
+  nomiDeiTurni(turni || {}).forEach(nt => {
+    const k = norm(nt);
+    if (c.some(x => norm(x.nome_turni) === k) || persone.some(x => norm(x.nome_turni) === k)) return;
+    const parti = nt.split(' '), primo = parti[0], resto = parti.slice(1).join(' ');
+    const ini = norm(resto.replace(/\./g, ''));
+    const somiglia = x => norm(x.nome) === norm(primo) && (!ini || norm(x.cognome).startsWith(ini));
+    const tra = c.filter(x => !x.nome_turni && somiglia(x));
+    if (tra.length === 1){ tra[0].nome_turni = nt; tra[0].fonte = 'email e turni'; return; }
+    if (persone.filter(x => somiglia(x)).length === 1) return; // ha già una scheda
+    c.push({ nome: maiuscola(primo), cognome: resto, email: '', nome_turni: nt, fonte: 'turni' });
+  });
+  return c.filter(x => !persone.some(p => uguale(p, x)))
+    .sort((a, b) => (a.cognome || a.nome).localeCompare(b.cognome || b.nome, 'it'));
+}
+async function avviaImport(){
+  if (!TURNI_API && !DEMO){ toast('Manca l\'indirizzo dello script dei turni (turni/config.js).', true); return; }
+  busy(true);
+  const [perm, turni] = await Promise.allSettled([chiamaTurni('elencoPermessi'), chiamaTurni('getDati')]);
+  busy(false);
+  if (perm.status === 'rejected' && turni.status === 'rejected'){ toast('Impossibile leggere turni ed email: ' + turni.reason.message, true); return; }
+  const lista = candidati(S.dati.persone, perm.value, turni.value);
+  const avvisi = [];
+  if (perm.status === 'rejected') avvisi.push('Le email non sono state lette (l\'elenco dei permessi è riservato a Silvio, Giulio e info@): ci sono solo i nomi dei turni.');
+  if (turni.status === 'rejected') avvisi.push('I turni non sono stati letti: ci sono solo le email.');
+  S.imp = lista.map(x => Object.assign({ on: true }, x));
+  if (!lista.length){
+    apriModal(`<h2>Nessun nome nuovo</h2><p style="margin:8px 0 0">Tutte le persone trovate tra email e turni hanno già una scheda.</p>
+      ${avvisi.map(a => `<p class="sub" style="margin-top:10px">${esc(a)}</p>`).join('')}
+      <div class="m-az"><button class="btn prim" type="button" onclick="chiudi()">Ok</button></div>`);
+    return;
+  }
+  apriModal(`
+    <h2>Importa ${lista.length} ${lista.length === 1 ? 'nome' : 'nomi'}</h2>
+    <p class="sub">Trovati tra le email @classlab.it e i turni prenotati, senza chi ha già una scheda.
+      Correggi nome e cognome se serve (dai turni spesso c'è solo l'iniziale) e togli la spunta a chi non va importato.</p>
+    ${avvisi.map(a => `<p class="sub">${esc(a)}</p>`).join('')}
+    <div class="imp" id="imp">${S.imp.map((x, i) => `
+      <div class="imp-r" id="imp${i}">
+        <input type="checkbox" checked aria-label="Importa" onchange="S.imp[${i}].on=this.checked; $('imp${i}').classList.toggle('off', !this.checked); contaImport()">
+        <input type="text" aria-label="Nome" value="${esc(x.nome)}" oninput="S.imp[${i}].nome=this.value">
+        <input type="text" aria-label="Cognome" placeholder="Cognome" value="${esc(x.cognome)}" oninput="S.imp[${i}].cognome=this.value">
+        <span class="fonte">${esc(x.fonte)}${x.email ? '<br>' + esc(x.email) : x.nome_turni ? '<br>«' + esc(x.nome_turni) + '»' : ''}</span>
+      </div>`).join('')}</div>
+    <div class="err" id="impErr"></div>
+    <div class="m-az">
+      <button class="btn ghost" type="button" onclick="chiudi()">Annulla</button>
+      <button class="btn prim" type="button" id="impOk" onclick="confermaImport()"></button>
+    </div>`, true);
+  contaImport();
+}
+function contaImport(){
+  const n = S.imp.filter(x => x.on).length;
+  $('impOk').textContent = n ? 'Importa ' + n + (n === 1 ? ' scheda' : ' schede') : 'Importa';
+  $('impOk').disabled = !n;
+}
+async function confermaImport(){
+  const lista = S.imp.filter(x => x.on).map(x => ({ nome: x.nome.trim(), cognome: x.cognome.trim(), email: x.email, nome_turni: x.nome_turni }));
+  if (lista.some(x => !x.nome)){ $('impErr').textContent = 'Ogni riga spuntata deve avere almeno il nome.'; return; }
+  $('impOk').disabled = true;
+  try {
+    S.dati = await call('importa', lista);
+    chiudi(); render();
+    toast(S.dati.aggiunti + (S.dati.aggiunti === 1 ? ' scheda importata' : ' schede importate') + (S.dati.saltati ? ' (' + S.dati.saltati + ' già presenti)' : '') + '.');
+  } catch(e){ $('impErr').textContent = e.message; $('impOk').disabled = false; }
+}
+
+/* ---------- finestra ---------- */
+function apriModal(html, larga){
+  const m = $('modal'); m.innerHTML = html; m.classList.toggle('wide', !!larga);
+  $('modalBg').classList.add('on'); $('modalBg').scrollTop = 0;
+}
+function chiudi(){ $('modalBg').classList.remove('on'); }
+$('modalBg').addEventListener('click', e => { if (e.target.id === 'modalBg') chiudi(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudi(); });
+
+/* ---------- avvio ---------- */
+if (DEMO){
+  $('demoBar').classList.remove('hidden');
+  onAccesso({ email: 'silvio.ambrosio@classlab.it' });
+} else if (!API_URL){
+  negato('L\'anagrafica non è ancora collegata al suo script: manca l\'indirizzo in anagrafica/config.js. Per vedere come funziona apri /anagrafica/?demo');
+} else {
+  TeamAuth.avvia({ api: API_URL, bottone: 'gbtn', onLogin: mostraLogin, onAccesso: onAccesso, onBusy: busy });
+}
+</script>
+</body>
+</html>
