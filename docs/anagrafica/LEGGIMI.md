@@ -9,7 +9,7 @@ Da fare **una volta sola**, dopo aver caricato il sito aggiornato. Conviene farl
 2. Nel foglio: **Estensioni → Apps Script**. Rinomina il progetto in **"ClassLab - Anagrafica"**, cancella il contenuto di `Code.gs` e incolla il file `docs/anagrafica/Code.gs` di questo repository.
 3. Scegli la funzione `setup` e premi **Esegui** (concedi i permessi). Crea le schede `Persone` e `Log`.
 4. **Distribuisci → Nuova distribuzione → App web**: esegui come **te stesso**, accesso **Chiunque**. Copia l'indirizzo che finisce con `/exec`.
-5. Incolla l'indirizzo in `anagrafica/config.js` (`API_URL`), cambia `config.js?v=1` in `config.js?v=2` dentro `anagrafica/index.html` e carica i due file sul sito.
+5. Incolla l'indirizzo in `anagrafica/config.js` (`API_URL`), aumenta il numero dopo `config.js?v=` dentro `anagrafica/index.html` e carica i due file sul sito.
 6. Apri **/anagrafica/**, premi **Importa da turni e email**, controlla nomi e cognomi e conferma.
 
 ## Chi può entrare
