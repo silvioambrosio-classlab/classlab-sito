@@ -288,8 +288,17 @@ function cambi_(a, b) {
   return c.length ? ' · ' + c.join(', ') : ' · nessun cambio';
 }
 
+/** Il foglio dei dati: quello salvato da setup() (proprietà FOGLIO_ID), altrimenti quello a cui è collegato lo script. */
+function file_() {
+  var id = PropertiesService.getScriptProperties().getProperty('FOGLIO_ID');
+  if (id) return SpreadsheetApp.openById(id);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('Lo script non trova il suo foglio: esegui setup() dallo script.');
+  return ss;
+}
+
 function foglio_(nome) {
-  var f = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nome);
+  var f = file_().getSheetByName(nome);
   if (!f) throw new Error('Manca la scheda "' + nome + '": esegui setup() dallo script.');
   return f;
 }
@@ -344,7 +353,14 @@ function log_(chi, azione, id, dettaglio) {
 /* ---------- da eseguire una volta dall'editor ---------- */
 
 function setup() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  // Script collegato al foglio: usa quel foglio. Script creato da script.google.com: crea il foglio.
+  var props = PropertiesService.getScriptProperties();
+  var ss = null;
+  var id = props.getProperty('FOGLIO_ID');
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (err) { ss = null; } }
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) ss = SpreadsheetApp.create('ClassLab – Anagrafica');
+  props.setProperty('FOGLIO_ID', ss.getId());
   Object.keys(SCHEDE).forEach(function (nome) {
     var f = ss.getSheetByName(nome) || ss.insertSheet(nome);
     var cols = SCHEDE[nome];
@@ -352,5 +368,5 @@ function setup() {
     f.setFrozenRows(1);
     cols.forEach(function (c, i) { if (COLONNE_TESTO.indexOf(c) >= 0) f.getRange(2, i + 1, f.getMaxRows() - 1, 1).setNumberFormat('@'); });
   });
-  Logger.log('Schede pronte: ' + Object.keys(SCHEDE).join(', '));
+  Logger.log('Schede pronte: ' + Object.keys(SCHEDE).join(', ') + ' nel foglio "' + ss.getName() + '": ' + ss.getUrl());
 }

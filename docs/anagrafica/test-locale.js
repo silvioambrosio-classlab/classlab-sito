@@ -30,12 +30,14 @@ function nuovoMondo() {
   const livelli = {};             // email -> livello restituito da chiSono dei turni
   const chiamateTurni = [];
   const cacheMem = {};
+  const props = {};
   const sandbox = {
     console, Date, JSON, Array, Object, String, Number, isNaN, Math, encodeURIComponent,
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     CacheService: { getScriptCache: () => ({ get: k => cacheMem[k] || null, put: (k, v) => { cacheMem[k] = v; } }) },
     Logger: { log() {} },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
     Utilities: {
       getUuid: () => require('crypto').randomUUID(),
       formatDate: d => d.toISOString().slice(0, 19).replace('T', ' ')
@@ -54,9 +56,12 @@ function nuovoMondo() {
       }
     },
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => ({ getSheetByName: n => fogli[n] || null, insertSheet: n => (fogli[n] = mkFoglio(n)) })
+      getActiveSpreadsheet: () => ss,
+      openById: id => { if (id !== 'FOGLIO1') throw new Error('no'); return ss; }
     }
   };
+  const ss = { getId: () => 'FOGLIO1', getName: () => 'ClassLab – Anagrafica', getUrl: () => 'u',
+    getSheetByName: n => fogli[n] || null, insertSheet: n => (fogli[n] = mkFoglio(n)) };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(__dirname + '/Code.gs', 'utf8'), sandbox);
   vm.runInContext('setup()', sandbox);
@@ -64,7 +69,7 @@ function nuovoMondo() {
   const CID = vm.runInContext('CLIENT_ID', sandbox);
   const futuro = Math.floor(Date.now() / 1000) + 3000;
   const tk = (nome, email, extra) => { token[nome + '.x.y'] = Object.assign({ aud: CID, email, email_verified: 'true', hd: 'classlab.it', exp: futuro }, extra || {}); return nome + '.x.y'; };
-  return { post, fogli, tk, livelli, chiamateTurni, scritti };
+  return { post, fogli, tk, livelli, chiamateTurni, scritti, props };
 }
 
 let ok = 0;
@@ -78,6 +83,7 @@ const IGNOTO = M.tk('IGNOTO', 'nuovo.utente@classlab.it');
 const SCADUTO = M.tk('SCADUTO', 'silvio.ambrosio@classlab.it', { exp: 1000 });
 const ESTERNO = M.tk('ESTERNO', 'silvio.ambrosio@gmail.com', { hd: undefined });
 
+prova('setup salva l\'ID del foglio', () => assert.strictEqual(M.props.FOGLIO_ID, 'FOGLIO1'));
 prova('setup crea le schede', () => {
   assert.strictEqual(M.fogli.Persone.righe[0].slice(0, 3).join(), 'id,nome,cognome');
   assert.ok(M.fogli.Log);

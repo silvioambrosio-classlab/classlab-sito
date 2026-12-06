@@ -7,7 +7,7 @@ Da fare **una volta sola**, dopo aver caricato il sito aggiornato. Conviene farl
 
 1. Crea un foglio Google chiamato **"ClassLab – Anagrafica"** nel Drive di info@ (o nel Drive condiviso). **Non condividerlo** con altri: contiene dati personali. Le persone di livello 1 lo usano dalla pagina, non serve che vedano il foglio.
 2. Nel foglio: **Estensioni → Apps Script**. Rinomina il progetto in **"ClassLab - Anagrafica"**, cancella il contenuto di `Code.gs` e incolla il file `docs/anagrafica/Code.gs` di questo repository.
-3. Scegli la funzione `setup` e premi **Esegui** (concedi i permessi). Crea le schede `Persone` e `Log`.
+3. Scegli la funzione `setup` e premi **Esegui** (concedi i permessi). Crea le schede `Persone` e `Log` e si ricorda quale foglio usare. Se lo script è stato creato da script.google.com invece che dal foglio, `setup` crea da solo il foglio "ClassLab – Anagrafica": il suo indirizzo compare nel registro di esecuzione.
 4. **Distribuisci → Nuova distribuzione → App web**: esegui come **te stesso**, accesso **Chiunque**. Copia l'indirizzo che finisce con `/exec`.
 5. Incolla l'indirizzo in `anagrafica/config.js` (`API_URL`), aumenta il numero dopo `config.js?v=` dentro `anagrafica/index.html` e carica i due file sul sito.
 6. Apri **/anagrafica/**, premi **Importa da turni e email**, controlla nomi e cognomi e conferma.
