@@ -67,7 +67,7 @@ I livelli si cambiano dalla pagina `/permessi/`, visibile solo a Silvio, Giulio 
 ## Anagrafica
 
 Pagina **/anagrafica/** (scheda "Anagrafica" in area team), solo per il **livello 1**.
-Dall'elenco si vedono solo nome e cognome; cliccando un nome si apre la scheda con tipo (volontario, socio, entrambi, studente FSL, altro), qualifica di peer educator (data e ambito: biologia, fisica o entrambi), ore di attività all'anno e note.
+Dall'elenco si vedono solo nome e cognome; cliccando un nome si apre la scheda con tipo (volontario, socio, entrambi, studente FSL, altro), qualifica di peer educator (data e ambito: biologia, fisica o entrambi) e note. Le **ore di attività** si calcolano da sole dai turni, anno scolastico per anno scolastico (svolte e in programma), usando il "nome nei turni" della scheda.
 Il pulsante **Importa da turni e email** crea le schede partendo dalle email @classlab.it e dai nomi segnati nei turni.
 
 - **Controllo:** lo script "ClassLab - Anagrafica" accetta solo il livello 1, letto dallo script dei turni (pagina /permessi/).

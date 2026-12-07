@@ -17,9 +17,9 @@ window.AnagraficaDemo = (function () {
       ore_anno: '', note: '', creata_il: '2026-10-01 10:00:00', creata_da: io.email, modificata_il: '2026-11-20 18:30:00', modificata_da: io.email }, x || {});
   }
   var persone = [
-    p('Pdemo00001', 'Mario', 'Rossi', { email: 'mario.rossi@classlab.it', nome_turni: 'Mario', tipo: 'Entrambi', peer: 'Sì', peer_data: '2024-03-15', peer_ambito: 'Biologia', ore_anno: '48', note: 'Disponibile soprattutto il martedì.\nHa la macchina per le uscite fuori Trieste.' }),
-    p('Pdemo00002', 'Anna', 'Bianchi', { email: 'anna.bianchi@classlab.it', nome_turni: 'Anna B.', tipo: 'Volontario', ore_anno: '20' }),
-    p('Pdemo00003', 'Luca', 'Verdi', { tipo: 'Studente FSL', ore_anno: '12', note: 'Liceo Oberdan, progetto FSL 2026-27.' })
+    p('Pdemo00001', 'Mario', 'Rossi', { email: 'mario.rossi@classlab.it', nome_turni: 'Mario', tipo: 'Entrambi', peer: 'Sì', peer_data: '2024-03-15', peer_ambito: 'Biologia', note: 'Disponibile soprattutto il martedì.\nHa la macchina per le uscite fuori Trieste.' }),
+    p('Pdemo00002', 'Anna', 'Bianchi', { email: 'anna.bianchi@classlab.it', nome_turni: 'Anna B.', tipo: 'Volontario' }),
+    p('Pdemo00003', 'Luca', 'Verdi', { tipo: 'Studente FSL', note: 'Liceo Oberdan, progetto FSL 2026-27.' })
   ];
   var turni = {
     permessi: { dominio: 'classlab.it', utenti: [
@@ -28,11 +28,22 @@ window.AnagraficaDemo = (function () {
       { email: 'giulia.esposito@classlab.it', nome: 'Giulia' },
       { email: 'info@classlab.it', nome: '' }
     ] },
+    // giornate relative a oggi, per vedere ore svolte e in programma
     dati: { team: ['Mario', 'Anna B.', 'Giulia', 'Paolo T.', 'Sara'], giornate: [
-      { turni: [{ posti: [{ persone: ['Mario', 'Sara'] }, { persone: ['Elena M.'] }] }] }
+      g(-400, '2025/26', [t('9-11', ['Mario']), t('11-13', ['Mario', 'Anna B.'])]),
+      g(-40, '2026/27', [t('8:30-10:30', ['Mario', 'Sara']), t('10:30-12:30', ['Mario']), t('9-11', ['Elena M.'])]),
+      g(-10, '2026/27', [t('9-11', ['Mario', 'Anna B.']), t('10-12', ['Mario'])]),           // sovrapposti: 3 ore, non 4
+      g(-5, '2026/27', [t('9-11', ['Mario'])], true),                                        // da riprogrammare: non conta
+      g(20, '2026/27', [t('9-12', ['Mario', 'Giulia'])])
     ] }
   };
 
+  function g(giorni, anno, turni, rip) {
+    var d = new Date(); d.setDate(d.getDate() + giorni);
+    var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return { data: iso, anno: anno, riprogrammare: !!rip, turni: turni };
+  }
+  function t(orario, persone) { return { orario: orario, posti: [{ tipo: 'team', persone: persone }] }; }
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
   function copia(x) { return JSON.parse(JSON.stringify(x)); }
   function attesa(x) { return new Promise(function (ok) { setTimeout(function () { ok(copia(x)); }, 300); }); }

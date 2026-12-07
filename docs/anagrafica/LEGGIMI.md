@@ -28,6 +28,12 @@ Il pulsante **Importa da turni e email** legge dallo script dei turni, con la se
 Prima di importare si vede l'elenco: nome e cognome si possono correggere e chi non va importato si toglie. Chi ha già una scheda (stessa email, stesso nome e cognome o stesso nome nei turni) non viene riproposto, quindi l'import si può ripetere.
 L'elenco dei permessi è riservato a Silvio, Giulio e info@: se importa un'altra persona di livello 1 arrivano solo i nomi dei turni.
 
+## Ore di attività
+
+Non si scrivono: la pagina le calcola ogni volta dai turni (`getDati` dello script dei turni).
+Per ogni anno scolastico somma la durata dei turni in cui compare il **nome nei turni** della scheda (Modifica → Collegamenti), in qualsiasi posto (team, FSL, da affiancare). Le giornate da riprogrammare non contano; due turni sovrapposti nello stesso giorno contano una volta sola. Le ore dei giorni passati sono "svolte", quelle da oggi in poi "in programma".
+Si vedono solo gli anni le cui giornate sono ancora nei fogli dei turni. La colonna `ore_anno` del foglio non è più usata.
+
 ## Il foglio
 
 - `Persone`: una riga per persona. Colonne: `id, nome, cognome, email, nome_turni, tipo, peer, peer_data, peer_ambito, ore_anno, note, creata_il, creata_da, modificata_il, modificata_da`.

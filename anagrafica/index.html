@@ -76,6 +76,7 @@
   dl.scheda dd{color:var(--ink)}
   dl.scheda dd.note{white-space:pre-wrap}
   dl.scheda .no{color:var(--muted)}
+  .ore{margin:1px 0}.ore b{display:inline-block;min-width:62px;font-weight:600;color:var(--muted);font-size:13px}.ore .v{font-weight:700}
   .tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;background:var(--cielo);color:var(--navy)}
   .tag.ok{background:var(--ok-bg);color:var(--ok)}
   .meta{font-size:12px;color:var(--muted);margin-top:12px}
@@ -155,7 +156,7 @@
 <script src="../turni/config.js"></script>
 <script src="config.js?v=2"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="demo.js?v=1"></script>
+<script src="demo.js?v=2"></script>
 <script>
 /* =====================================================================
    CLASSLAB · ANAGRAFICA — una scheda per ogni persona del team
@@ -169,7 +170,7 @@
 const DEMO = new URLSearchParams(location.search).has('demo');
 const API_URL = (window.ANAGRAFICA_CONFIG || {}).API_URL;
 const TURNI_API = (window.TURNI_CONFIG || {}).API_URL;
-const S = { dati:null, cerca:'', imp:null };
+const S = { dati:null, cerca:'', imp:null, turni:null, turniErr:'' };
 const $ = id => document.getElementById(id);
 
 /* ---------- login e server: vedi ../assets/js/team-auth.js (stessa sessione delle altre pagine) ---------- */
@@ -194,11 +195,75 @@ function chiamaTurni(fn, ...args){
 }
 
 async function carica(){
-  try { S.dati = await call('elenco'); mostra('app'); render(); }
+  const turni = caricaTurni();
+  try { S.dati = await call('elenco'); await turni; mostra('app'); render(); }
   catch(e){
     if (e.auth) return;
     negato(/riservat|livello/i.test(e.message) ? 'Questa pagina è riservata ai gestori (livello 1).' : 'Impossibile caricare l\'anagrafica: ' + e.message);
   }
+}
+
+/** Turni (per le ore): letti una volta all'apertura; se non arrivano, la scheda lo dice. */
+async function caricaTurni(){
+  try { S.turni = await chiamaTurni('getDati'); S.turniErr = ''; }
+  catch(e){ S.turni = null; S.turniErr = e.message; }
+}
+
+/* ---------- ore di attività, calcolate dai turni ----------
+   Per ogni anno scolastico: somma della durata dei turni in cui compare il "nome nei turni"
+   della persona (posti team, FSL e da affiancare). Le giornate da riprogrammare non contano.
+   Turni sovrapposti nello stesso giorno contano una volta sola. */
+function minuti(orario){
+  const m = /^\s*(\d{1,2})(?:[:.](\d{1,2}))?\s*-\s*(\d{1,2})(?:[:.](\d{1,2}))?/.exec(orario || '');
+  if (!m) return null;
+  const a = +m[1] * 60 + +(m[2] || 0), b = +m[3] * 60 + +(m[4] || 0);
+  return b > a ? [a, b] : null;
+}
+function annoScolastico(g){
+  if (g.anno) return String(g.anno).replace('-', '/');
+  const [y, mo] = g.data.split('-').map(Number);
+  return mo >= 9 ? y + '/' + String(y + 1).slice(2) : (y - 1) + '/' + String(y).slice(2);
+}
+function sommaIntervalli(l){
+  l.sort((a, b) => a[0] - b[0]);
+  let tot = 0, cur = null;
+  l.forEach(x => {
+    if (!cur || x[0] > cur[1]){ if (cur) tot += cur[1] - cur[0]; cur = x.slice(); }
+    else cur[1] = Math.max(cur[1], x[1]);
+  });
+  return cur ? tot + cur[1] - cur[0] : tot;
+}
+function oreDi(p){
+  if (!S.turni || !p.nome_turni) return null;
+  const k = norm(p.nome_turni), oggiIso = oggi();
+  const giorni = {}; // anno -> data -> { svolte|programma: [intervalli] }
+  let senzaOrario = 0;
+  (S.turni.giornate || []).forEach(g => {
+    if (!g.data || g.riprogrammare) return;
+    (g.turni || []).forEach(t => {
+      if (!(t.posti || []).some(x => (x.persone || []).some(n => norm(n) === k))) return;
+      const iv = minuti(t.orario);
+      if (!iv){ senzaOrario++; return; }
+      const a = annoScolastico(g), quando = g.data < oggiIso ? 'svolte' : 'programma';
+      const d = ((giorni[a] = giorni[a] || {})[g.data] = giorni[a][g.data] || { svolte: [], programma: [] });
+      d[quando].push(iv);
+    });
+  });
+  const anni = Object.keys(giorni).sort().reverse().map(a => {
+    let sv = 0, pr = 0, n = 0;
+    Object.values(giorni[a]).forEach(d => { sv += sommaIntervalli(d.svolte); pr += sommaIntervalli(d.programma); n += d.svolte.length + d.programma.length; });
+    return { anno: a, svolte: sv / 60, programma: pr / 60, turni: n };
+  });
+  return { anni, senzaOrario };
+}
+function fmtOre(h){ return (Math.round(h * 10) / 10).toString().replace('.', ',') + (h === 1 ? ' ora' : ' ore'); }
+function oreHtml(p){
+  if (!p.nome_turni) return '<span class="no">Collega il nome nei turni (Modifica → Collegamenti) per calcolarle.</span>';
+  if (!S.turni) return '<span class="no">Turni non disponibili' + (S.turniErr ? ': ' + esc(S.turniErr) : '') + '.</span>';
+  const o = oreDi(p);
+  if (!o.anni.length) return '<span class="no">Nessun turno con «' + esc(p.nome_turni) + '».</span>';
+  return o.anni.map(a => `<div class="ore"><b>${esc(a.anno)}</b> <span class="v">${fmtOre(a.svolte)}</span> svolte${a.programma ? ` <span class="no">· ${fmtOre(a.programma)} in programma</span>` : ''}</div>`).join('') +
+    (o.senzaOrario ? `<div class="no" style="font-size:12.5px">${o.senzaOrario} ${o.senzaOrario === 1 ? 'turno senza orario leggibile non conteggiato' : 'turni senza orario leggibile non conteggiati'}.</div>` : '');
 }
 
 /* ---------- utilità ---------- */
@@ -214,7 +279,7 @@ function oggi(){ const d = new Date(); return d.getFullYear() + '-' + String(d.g
 /* ---------- elenco ---------- */
 function render(){
   $('main').innerHTML = `
-    <div class="info">Una scheda per ogni persona del team. Dall'elenco si vede solo nome e cognome: <b>clicca su un nome</b> per aprire la scheda completa.</div>
+    <div class="info">Una scheda per ogni persona del team. Dall'elenco si vede solo nome e cognome: <b>clicca su un nome</b> per aprire la scheda completa. Le ore di attività si calcolano dai turni.</div>
     <div class="tools">
       <input type="search" id="cerca" placeholder="Cerca per nome o cognome…" value="${esc(S.cerca)}" oninput="S.cerca=this.value; renderLista()">
       <button class="btn" type="button" onclick="avviaImport()">Importa da turni e email</button>
@@ -251,7 +316,7 @@ function apriScheda(id){
       ${riga('Peer educator', peer ? '<span class="tag ok">Sì</span>' : 'No')}
       ${peer ? riga('Qualifica acquisita il', p.peer_data ? esc(dataIt(p.peer_data)) : nd()) : ''}
       ${peer ? riga('Ambito', p.peer_ambito ? esc(p.peer_ambito) : nd()) : ''}
-      ${riga('Ore di attività all\'anno', p.ore_anno ? esc(p.ore_anno.replace('.', ',')) + ' ore' : nd())}
+      ${riga('Ore di attività<br><span style="font-weight:500">dai turni</span>', oreHtml(p))}
       ${riga('Note', p.note ? esc(p.note) : nd(), 'note')}
       ${p.email ? riga('Email', `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`) : ''}
       ${p.nome_turni ? riga('Nome nei turni', esc(p.nome_turni)) : ''}
@@ -292,8 +357,6 @@ function apriModifica(id){
               <select id="fAmbito">${opzioni(o.peer_ambito, p.peer_ambito, '— scegli —')}</select></div>
           </div>
         </div>
-        <div class="campo tutta"><label for="fOre">Ore di attività all'anno</label>
-          <input id="fOre" inputmode="decimal" maxlength="7" placeholder="es. 40" value="${esc(String(p.ore_anno || '').replace('.', ','))}"></div>
         <div class="campo tutta"><label for="fNote">Note</label>
           <textarea id="fNote" maxlength="2000">${esc(p.note)}</textarea></div>
         <details class="altro">
@@ -301,7 +364,7 @@ function apriModifica(id){
           <div class="campi">
             <div class="campo"><label for="fEmail">Email</label><input id="fEmail" type="email" maxlength="120" autocomplete="off" value="${esc(p.email)}"></div>
             <div class="campo"><label for="fTurni">Nome nei turni</label><input id="fTurni" maxlength="40" autocomplete="off" placeholder="es. Anna D." value="${esc(p.nome_turni)}">
-              <small>Come compare nel foglio turni.</small></div>
+              <small>Come compare nel foglio turni: serve per calcolare le ore.</small></div>
           </div>
         </details>
       </div>
@@ -322,11 +385,10 @@ async function inviaModifica(ev, id){
   ev.preventDefault();
   const v = x => $(x).value.trim();
   const dati = { id, nome: v('fNome'), cognome: v('fCognome'), tipo: v('fTipo'), peer: v('fPeer'),
-    peer_data: v('fPeerData'), peer_ambito: v('fAmbito'), ore_anno: v('fOre').replace(',', '.'),
+    peer_data: v('fPeerData'), peer_ambito: v('fAmbito'),
     note: $('fNote').value, email: v('fEmail'), nome_turni: v('fTurni') };
   const err = $('fErr');
   if (!dati.nome){ err.textContent = 'Scrivi almeno il nome.'; $('fNome').focus(); return; }
-  if (dati.ore_anno && !/^\d+(\.\d+)?$/.test(dati.ore_anno)){ err.textContent = 'Ore di attività: scrivi un numero, per esempio 40.'; $('fOre').focus(); return; }
   if (dati.peer === 'Sì' && $('fPeerData').validity.badInput){ err.textContent = 'Data della qualifica non valida.'; return; }
   const btn = $('fOk'); btn.disabled = true; err.textContent = '';
   try {
