@@ -81,9 +81,12 @@
   .date .d{font-size:24px;font-weight:700}
   .date .m{font-size:12px;color:var(--muted);text-transform:uppercase}
   .day-h .t{flex:1;min-width:0}
-  .day-h h3{margin:0;font-size:16px}
-  .nota{margin:2px 0 0;font-size:13px;color:var(--aff-ink)}
+  .day-h h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+  .nota{margin:2px 0 0;font-size:13px;color:var(--aff-ink);overflow-wrap:anywhere}
   .tags{display:flex;gap:6px;flex-wrap:wrap}
+  /* Intestazione della giornata: le etichette non coprono mai il nome della scuola (11/12/2026) */
+  .day-h .tags{flex:0 1 auto;max-width:50%;justify-content:flex-end}
+  .tag{white-space:nowrap}
   .tag{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--line);color:var(--ink)}
   .tag.free{background:var(--accent-soft);color:var(--free-ink)}
   .tag.mat-bio{background:#e3ecfb;color:#1e4fa8}
@@ -165,6 +168,10 @@
   .ng-av{font-size:13px;color:var(--aff-ink);margin:6px 0 0}
   .ng-err{font-size:13px;color:#b42318;margin:6px 0 0}
   @media (max-width:640px){
+    .day-h{display:grid;grid-template-columns:54px minmax(0,1fr);gap:6px 14px}
+    .day-h .date{grid-row:span 2}
+    .day-h .tags{grid-column:2;max-width:none;justify-content:flex-start}
+    .day-h .tags:not(:has(*)){display:none}
     .turno{grid-template-columns:1fr;gap:6px}
     .posti{justify-content:flex-start}
     .who{display:none}
