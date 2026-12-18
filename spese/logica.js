@@ -11,7 +11,7 @@ var SpeseLogica = (function () {
   var MAX_VOCI = 20;
   var MAX_IMPORTO = 5000;                   // per singola voce: oltre è quasi certamente un errore di battitura
   var STATI = ['Inviata', 'Approvata', 'Respinta', 'Rimborsata'];
-  var CATEGORIE = ['Materiali didattici', 'Trasporti', 'Stampa e cancelleria', 'Sito e servizi IT', 'Eventi', 'Altro'];
+  var CATEGORIE = ['Materiali didattici', 'Trasporti', 'Alloggio', 'Stampa e cancelleria', 'Sito e servizi IT', 'Eventi', 'Altro'];
   var CONTI = ['Conto ClassLab', 'Silvio (personale)'];
 
   var DICHIARAZIONI = {

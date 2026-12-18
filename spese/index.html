@@ -191,8 +191,8 @@
 <script src="../turni/config.js"></script>
 <script src="config.js?v=1"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="logica.js?v=1"></script>
-<script src="demo.js?v=1"></script>
+<script src="logica.js?v=2"></script>
+<script src="demo.js?v=2"></script>
 <script>
 /* =====================================================================
    CLASSLAB · SPESE E RIMBORSI
@@ -201,6 +201,9 @@
      dichiarazioni), le proprie richieste, il proprio conto per il bonifico.
    - Organizzatori (Silvio, Giulio, info@): tutte le richieste, filtro per
      persona e stato, approva / respingi / segna rimborsata.
+   - Scheda «Log» (organizzatori, dal 18/12/2026): tutte le richieste con le
+     spese e lo stato, e la cronologia di ogni azione (scheda «Log» del foglio).
+     Solo lettura.
    Il controllo vero dei permessi lo fa lo script "ClassLab - Spese" (info@).
    Dati: foglio "ClassLab - Spese" in Drive › ClassLab – Gestione › Spese.
    Prova senza login: /spese/?demo (organizzatore), /spese/?demo=volontario,
@@ -214,7 +217,7 @@ const API = (window.SPESE_CONFIG || {}).API_URL;
 const call = (fn, ...args) => DEMO ? SpeseDemo[fn](...args) : TeamAuth.chiama(fn, ...args);
 
 const S = { d: null, tab: 'nuova', voci: [], dich: {}, conto: { intestatario: '', iban: '' }, modConto: false,
-  fPersona: '', fStato: 'da gestire', cerca: '', aperta: null, invio: false };
+  fPersona: '', fStato: 'da gestire', cerca: '', aperta: null, invio: false, lStato: 'tutte', lCerca: '', lAperta: null };
 
 /* ---------- utilità ---------- */
 const $ = id => document.getElementById(id);
@@ -252,7 +255,7 @@ function disegnaTabs() {
   const daGestire = org ? S.d.richieste.filter(r => r.stato === 'Inviata' || r.stato === 'Approvata').length : 0;
   const mie = S.d.richieste.filter(r => r.email === S.d.utente.email);
   const t = [['nuova', 'Nuova richiesta'], ['mie', 'Le mie richieste' + (mie.length ? ' (' + mie.length + ')' : '')], ['conto', 'Il mio conto']];
-  if (org) t.push(['gestione', 'Gestione' + (daGestire ? '<span class="n">' + daGestire + '</span>' : '')]);
+  if (org) t.push(['gestione', 'Gestione' + (daGestire ? '<span class="n">' + daGestire + '</span>' : '')], ['log', 'Log']);
   $('tabs').innerHTML = t.map(([k, n]) => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${n}</button>`).join('');
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.tab; disegna(); scrollTo(0, 0); } });
@@ -264,6 +267,7 @@ function disegna() {
   if (S.tab === 'nuova') m.innerHTML = testa + vistaNuova();
   else if (S.tab === 'mie') m.innerHTML = testa + vistaMie();
   else if (S.tab === 'conto') m.innerHTML = vistaConto();
+  else if (S.tab === 'log') m.innerHTML = vistaLog();
   else m.innerHTML = testa + vistaGestione();
   if (S.tab === 'nuova') aggiornaRiepilogo();
 }
@@ -529,6 +533,74 @@ function vistaGestione() {
   ${filtrate.map(r => schedaRichiesta(r, true)).join('') || '<div class="box vuoto">Nessuna richiesta con questi filtri.</div>'}
   ${S.d.urlFoglio ? `<p class="small muted" style="margin-top:18px">Tutti i dati sono nel foglio <a href="${esc(S.d.urlFoglio)}" target="_blank" rel="noopener">ClassLab - Spese</a> (Drive › ClassLab – Gestione › Spese).</p>` : ''}`;
 }
+/* =====================================================================
+   LOG (organizzatori, solo lettura)
+   Fonte: S.d.log = scheda «Log» del foglio, in ordine di scrittura.
+   Lo stato prima e dopo ogni azione si ricostruisce in ordine: lo script
+   permette solo i passaggi Inviata → Approvata/Respinta → Rimborsata e
+   «Riporta a Inviata».
+   ===================================================================== */
+const AZIONI_LOG = {
+  Inviata: ['Richiesta inviata', 'Inviata'], approva: ['Approvata', 'Approvata'], respingi: ['Respinta', 'Respinta'],
+  rimborsa: ['Rimborsata', 'Rimborsata'], riapri: ['Riportata a «Inviata»', 'Inviata'], nota: ['Nota interna', null],
+  'Conto aggiornato': ['Conto aggiornato', null]
+};
+function cronologia() {
+  const stato = {};
+  return (S.d.log || []).map(e => {
+    const a = AZIONI_LOG[e.azione] || [e.azione, null];
+    const da = e.codice ? (stato[e.codice] || '') : '';
+    if (e.codice && a[1]) stato[e.codice] = a[1];
+    return Object.assign({}, e, { etichetta: a[0], da: a[1] && e.azione !== 'Inviata' ? da : '', a: a[1] || '' });
+  });
+}
+function nomiPersone() {
+  const n = {};
+  Object.keys(S.d.conti || {}).forEach(e => { n[e] = S.d.conti[e].nome; });
+  S.d.richieste.forEach(r => { n[r.email] = r.nome; });
+  return n;
+}
+function cambio(e) { return e.a ? (e.da ? `<span class="chip ${e.da}">${e.da}</span> → ` : '') + `<span class="chip ${e.a}">${e.a}</span>` : '<span class="muted">–</span>'; }
+function vistaLog() {
+  const ev = cronologia(), nomi = nomiPersone();
+  // nome dal foglio; altrimenti dall'email (giulio.prodan@… → Giulio Prodan), come fa lo script
+  const chi = e => esc(nomi[e] || (e ? e.split('@')[0].split('.').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ') : '–'));
+  const perCod = {};
+  ev.forEach(e => { if (e.codice) (perCod[e.codice] = perCod[e.codice] || []).push(e); });
+  const q = S.lCerca.trim().toLowerCase();
+  const ric = S.d.richieste.filter(r => (S.lStato === 'tutte' || r.stato === S.lStato) &&
+    (!q || (r.codice + ' ' + r.nome + ' ' + r.email + ' ' + r.voci.map(v => v.categoria + ' ' + v.motivo).join(' ')).toLowerCase().includes(q)));
+  const evF = ev.filter(e => !q || (e.codice + ' ' + e.chi + ' ' + (nomi[e.chi] || '') + ' ' + e.etichetta + ' ' + e.dettagli).toLowerCase().includes(q)).reverse();
+  const righeEv = (lista, conCodice) => lista.map(e => `<tr><td style="white-space:nowrap">${ggOra(e.quando)}</td><td>${chi(e.chi)}</td>
+    ${conCodice ? `<td style="white-space:nowrap">${esc(e.codice) || '–'}</td>` : ''}<td>${esc(e.etichetta)}</td><td style="white-space:nowrap">${cambio(e)}</td><td>${esc(e.dettagli)}</td></tr>`).join('');
+  const testaEv = conCodice => `<tr><th>Quando</th><th>Chi</th>${conCodice ? '<th>Codice</th>' : ''}<th>Azione</th><th>Stato</th><th>Dettagli</th></tr>`;
+  return `
+  <div class="info">Registro completo: tutte le richieste (anche respinte e rimborsate) con le spese e lo stato, e la cronologia di ogni azione: chi, quando, da quale stato a quale. Le richieste non si cancellano. Pagina di sola lettura.</div>
+  <div class="filtri" style="grid-template-columns:1fr 1.6fr">
+    <select onchange="S.lStato=this.value;disegna()">${['tutte'].concat(L.STATI).map(s => `<option value="${s}"${S.lStato === s ? ' selected' : ''}>${s === 'tutte' ? 'Tutti gli stati' : s}</option>`).join('')}</select>
+    <input type="search" id="lCerca" placeholder="Cerca codice, nome, categoria, motivo…" value="${esc(S.lCerca)}" oninput="S.lCerca=this.value;clearTimeout(window._l);window._l=setTimeout(()=>{disegna();const i=$('lCerca');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)">
+  </div>
+  <h2 class="sez">Richieste <span class="small muted" style="font-weight:400">· ${ric.length} · tocca una riga per le spese e la cronologia</span></h2>
+  <div style="overflow-x:auto"><table class="persone">
+    <tr><th>Codice</th><th>Inviata il</th><th>Persona</th><th>Spese</th><th class="n">Totale</th><th>Stato</th></tr>
+    ${ric.map(r => {
+      const ap = S.lAperta === r.codice, storia = perCod[r.codice] || [];
+      return `<tr class="cl ${ap ? 'sel' : ''}" onclick="S.lAperta=S.lAperta==='${r.codice}'?null:'${r.codice}';disegna()">
+        <td style="white-space:nowrap"><b>${esc(r.codice)}</b></td><td style="white-space:nowrap">${ggOra(r.inviata)}</td><td>${esc(r.nome)}</td>
+        <td>${r.voci.length} · ${esc([...new Set(r.voci.map(v => v.categoria))].join(', '))}</td><td class="n">${L.euro(r.totale)}</td>
+        <td><span class="chip ${r.stato}">${r.stato}</span></td></tr>
+      ${ap ? `<tr><td colspan="6" style="background:#fcfdff">
+        <table class="voci">${r.voci.map(v => `<tr><td style="white-space:nowrap">${gg(v.data)}</td><td><b>${esc(v.categoria)}</b><br>${esc(v.motivo)}</td>
+          <td class="n">${L.euro(v.importo)}</td><td class="n">${v.scontrino ? (v.link ? `<a href="${esc(v.link)}" target="_blank" rel="noopener">Scontrino</a>` : '✓ scontrino') : '<span style="color:var(--bad)">senza</span>'}</td></tr>`).join('')}</table>
+        <p class="small" style="margin:8px 0">${esc(r.email)}${r.gestitaDa ? ' · gestita da ' + chi(r.gestitaDa) : ''}${r.stato === 'Rimborsata' && r.rimborsata ? ' · rimborsata il ' + gg(r.rimborsata) + (r.conto ? ' da ' + esc(r.conto) : '') : ''}${r.motivoRifiuto ? ' · <b>Motivo:</b> ' + esc(r.motivoRifiuto) : ''}${r.note ? ' · <b>Nota:</b> ' + esc(r.note) : ''}</p>
+        ${storia.length ? `<table class="persone" style="margin:0">${testaEv(false)}${righeEv(storia, false)}</table>` : '<p class="small muted">Nessuna azione registrata nel Log per questa richiesta.</p>'}
+      </td></tr>` : ''}`;
+    }).join('') || '<tr><td colspan="6" class="vuoto">Nessuna richiesta.</td></tr>'}
+  </table></div>
+  <h2 class="sez">Cronologia <span class="small muted" style="font-weight:400">· ${evF.length} azioni, dalla più recente</span></h2>
+  <div style="overflow-x:auto"><table class="persone">${testaEv(true)}${righeEv(evF, true) || '<tr><td colspan="6" class="vuoto">Nessuna azione registrata.</td></tr>'}</table></div>
+  ${S.d.urlFoglio ? `<p class="small muted" style="margin-top:18px">Fonte: schede «Richieste», «Voci» e «Log» del foglio <a href="${esc(S.d.urlFoglio)}" target="_blank" rel="noopener">ClassLab - Spese</a>.</p>` : ''}`;
+}
 function azioni(r) {
   const b = [];
   if (r.stato === 'Inviata') b.push(`<button class="btn verde small" onclick="decidi('${r.codice}','approva')">✓ Approva</button>`);
@@ -575,7 +647,7 @@ if (DEMO) {
   const link = { organizzatore: '<a href="?demo">organizzatore</a>', volontario: '<a href="?demo=volontario">volontario</a>', nuovo: '<a href="?demo=nuovo">nuovo volontario (senza conto)</a>' };
   $('demoBar').innerHTML = 'Modalità prova: dati inventati, niente viene salvato. Vista ' + vista + ' · passa a ' + Object.keys(link).filter(k => k !== vista).map(k => link[k]).join(' o ');
   $('demoBar').classList.remove('hidden');
-  $('who').textContent = { nuovo: 'giada.neri@classlab.it', volontario: 'mario.rossi@classlab.it', organizzatore: 'silvio.ambrosio@classlab.it' }[vista];
+  $('who').textContent = { nuovo: 'giada.neri@classlab.it', volontario: 'mario.rossi@classlab.it', organizzatore: 'organizzatore.prova@classlab.it' }[vista];
   carica();
 } else if (!API) {
   mostraLogin('Pagina non ancora collegata allo script (manca API_URL in spese/config.js).');

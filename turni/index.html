@@ -110,6 +110,8 @@
   .chip.me{font-weight:700;box-shadow:inset 0 0 0 2px var(--team-ink)}
   .chip button{border:0;background:rgba(255,255,255,.85);border-radius:10px;padding:1px 8px;font-size:12px;cursor:pointer;color:inherit;font-weight:600}
   .chip.edit{cursor:pointer}
+  .chip.extra{cursor:pointer;background:#fff;color:var(--team-ink);border:1px dashed var(--team-ink)}
+  .chip.extra.meno{color:#b42318;border-color:#b42318}
   .chip.edit:hover{filter:brightness(.95)}
   .editable{cursor:pointer;border-bottom:1px dashed #b5bccb}
   .empty{padding:40px 16px;text-align:center;color:var(--muted)}
@@ -331,6 +333,10 @@ function minuti(orario){
 function haPersona(t, nome){ return t.posti.some(p => p.persone.some(x => eqNome(x, nome))); }
 function liberi(t){ return t.posti.filter(p => p.libero && p.tipo !== 'affiancare'); }
 function daAffiancare(t){ return t.posti.filter(p => p.tipo === 'affiancare'); }
+// Più voci nella stessa cella, separate da "+": "Mario + C" = Mario e un posto libero (terzo posto del turno, dal 2026-12-18)
+function isC(x){ return /^c$/i.test(String(x || '').trim()); }
+function vociCella(p){ return String(p.testo || '').split('+').map(s => s.trim()).filter(Boolean); }
+function nLiberi(t){ return liberi(t).reduce((s,p) => s + Math.max(1, vociCella(p).filter(isC).length), 0); }
 function futura(g){ return g.data >= oggi; }
 function attiva(g){ return futura(g) && !chiusa(g); }
 // Giornata in cui non ci si può segnare: da riprogrammare, oppure anno 2027/28 con calendario ancora provvisorio
@@ -357,7 +363,7 @@ function render(){
   selM.innerHTML = '<option value="">' + (innerWidth < 560 ? 'Tutte' : 'Tutte le materie') + '</option>' + (d.materie||[]).map(m => `<option value="${m.id}" ${S.materia===m.id?'selected':''}>${esc(m.nome)}</option>`).join('');
   const futuri = turniVis().filter(x => attiva(x.g));
   const nMiei = u.nome ? futuri.filter(x => haPersona(x.t, u.nome)).length : 0;
-  const nLib = futuri.reduce((s,x) => s + liberi(x.t).length, 0);
+  const nLib = futuri.reduce((s,x) => s + nLiberi(x.t), 0);
   const nAff = futuri.reduce((s,x) => s + daAffiancare(x.t).length, 0);
 
   const tabs = [
@@ -423,7 +429,7 @@ function viewGestione(){
     <label class="chk"><input type="checkbox" id="passate" ${S.passate?'checked':''}> Mostra giornate passate</label>
     ${(S.dati.materie||[]).filter(m => m.url && (!S.materia || S.materia===m.id)).map(m => `<a class="btn small" href="${esc(m.url)}" target="_blank">Apri foglio ${esc(m.nome)}</a>`).join('')}
   </div>
-  <p class="hint" style="margin:0 0 12px">Tocca un nome, un orario o una classe per modificarli; "+ persona" riempie una cella vuota. Date, fasce orarie e numero di classi si cambiano dal menu <b>Giornate</b>.</p>`;
+  <p class="hint" style="margin:0 0 12px">Tocca un nome, un orario o una classe per modificarli; "+ persona" riempie una cella vuota. "+ posto" aggiunge un posto libero al turno (fino a 4); "− posto" toglie un posto libero (fino a 1). Date, fasce orarie e numero di classi si cambiano dal menu <b>Giornate</b>.</p>`;
   h += giornateHtml(giornateVis().filter(g => futura(g) || S.passate), null, 'Nessuna giornata.');
   return h;
 }
@@ -481,7 +487,7 @@ function giornateHtml(giornate, filtroTurno, vuoto){
 
 function giornataHtml(g, turni){
   const d = dataObj(g.data), G = S.gestione;
-  const nLib = g.turni.reduce((s,t) => s + liberi(t).length, 0);
+  const nLib = g.turni.reduce((s,t) => s + nLiberi(t), 0);
   const nAff = g.turni.reduce((s,t) => s + daAffiancare(t).length, 0);
   const ordinati = turni.slice().sort((a,b) => (minuti(a.orario)||[0])[0] - (minuti(b.orario)||[0])[0] || a.riga - b.riga);
   return `<article class="day ${g.data<oggi?'past':''} ${g.data===oggi?'today':''} ${g.riprogrammare?'resched':''}">
@@ -516,8 +522,53 @@ function turnoHtml(g, t){
   return `<div class="turno ${mio?'mine':''}">
     <div class="ora">${ora}</div>
     <div class="classe">${cl}</div>
-    <div class="posti">${t.posti.map(p => chipHtml(g, t, p, mio)).join('')}${G ? [t.col, t.col+1].filter(c => !t.posti.some(p => p.col === c)).map(c => `<span class="chip free edit" data-posto="${g.materia}|${t.riga}|${c}||vuoto"> + persona</span>`).join('') : ''}</div>
+    <div class="posti">${t.posti.map(p => chipHtml(g, t, p, mio)).join('')}${G ? [t.col, t.col+1].filter(c => !t.posti.some(p => p.col === c)).map(c => `<span class="chip free edit" data-posto="${g.materia}|${t.riga}|${c}||vuoto"> + persona</span>`).join('') + extraHtml(g, t) : ''}</div>
   </div>`;
+}
+
+/* Numero di posti del turno (dal 2026-12-18), solo in Gestione. Il foglio resta con 2 celle per fascia.
+   "+ posto": cella vuota -> "C", altrimenti "Mario" -> "Mario + C" (terzo posto).
+   "− posto": toglie una "C" libera, fino a un minimo di 1 posto per turno. */
+function extraHtml(g, t){
+  const key = (r, c, testo) => `${g.materia}|${r}|${c}|${esc(testo)}`;
+  const adatta = p => p.tipo === 'team' || p.tipo === 'libero' || p.tipo === 'altro';
+  const btn = (r, c, testo, piu) => piu
+    ? `<span class="chip extra" data-extra="${key(r, c, testo)}|1" title="Aggiunge un posto libero">+ posto</span>`
+    : `<span class="chip extra meno" data-extra="${key(r, c, testo)}|0" title="Toglie un posto libero">− posto</span>`;
+  let h = '';
+  // − posto: prima la "C" in più di una cella doppia, poi una cella con solo "C" (se resta almeno un altro posto)
+  const doppia = t.posti.find(p => adatta(p) && vociCella(p).length > 1 && vociCella(p).some(isC));
+  const sola = t.posti.length === 2 && [...t.posti].reverse().find(p => adatta(p) && vociCella(p).length === 1 && isC(vociCella(p)[0]));
+  const meno = doppia || sola;
+  if (meno) h += btn(meno.riga, meno.col, meno.testo, false);
+  // + posto: prima la cella vuota della fascia, poi il terzo posto in una cella con una sola voce
+  const vuota = [t.col, t.col+1].find(c => !t.posti.some(p => p.col === c));
+  if (vuota) h += btn(t.riga, vuota, '', true);
+  else if (!doppia){
+    const cella = [...t.posti].reverse().find(p => adatta(p) && vociCella(p).length === 1);
+    if (cella) h += btn(cella.riga, cella.col, cella.testo, true);
+  }
+  return h;
+}
+
+/* Cella con più voci (es. "Mario + C", "Mario + Luca"): un'etichetta per ogni voce.
+   Le "C" diventano posti liberi con "Prendo io"; il server prende la prima "C" della cella. */
+function chipVociHtml(g, t, p, mioTurno){
+  const n = me(), G = S.gestione, futuro = futura(g);
+  const key = `${g.materia}|${p.riga}|${p.col}|${esc(p.testo)}|${esc(p.tipo)}`;
+  const editAttr = G ? ` data-posto="${key}"` : '';
+  const puo = !G && n && !S.dati.utente.solaLettura && futuro;
+  const persone = p.persone.slice(); // nomi già con gli alias, nello stesso ordine, senza le "C"
+  return vociCella(p).map(v => {
+    if (isC(v)){
+      const btn = puo && !chiusa(g) && !mioTurno ? `<button data-prendi="${key}" data-ora="${esc(t.orario)}" data-day="${g.data}">Prendo io</button>` : '';
+      return `<span class="chip free ${G?'edit':''}"${editAttr}>Posto libero ${btn}</span>`;
+    }
+    const nome = persone.shift() || v;
+    const sonoIo = n && eqNome(nome, n);
+    const lascia = puo && sonoIo ? `<button data-lascia="${key}" title="Rinuncia al turno">Lascio</button>` : '';
+    return `<span class="chip ${p.tipo === 'team' ? 'team' : 'altro'} ${sonoIo?'me':''} ${G?'edit':''}"${editAttr}>${esc(nome)} ${lascia}</span>`;
+  }).join('');
 }
 
 function chipHtml(g, t, p, mioTurno){
@@ -528,6 +579,7 @@ function chipHtml(g, t, p, mioTurno){
   const cls = c => `chip ${c} ${sonoIo?'me':''} ${G?'edit':''}`;
   const futuro = futura(g);
 
+  if (p.tipo !== 'affiancare' && p.tipo !== 'fsl' && vociCella(p).length > 1) return chipVociHtml(g, t, p, mioTurno);
   if (p.tipo === 'affiancare'){
     const btn = !G && n && !S.dati.utente.solaLettura && futuro && !chiusa(g) && !mioTurno ? `<button data-prendi="${key}" data-ora="${esc(t.orario)}" data-day="${g.data}">Affianco io</button>` : '';
     return `<span class="${cls('aff')}"${editAttr}>${esc(p.persone.join(' + ') || 'Studente')} · da affiancare ${btn}</span>`;
@@ -1006,7 +1058,7 @@ const unkey = k => { const [m,r,c,t,x] = k.split('|'); return [m, Number(r), Num
 const decode = s => s;
 
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-vista],[data-installa],[data-modg],[data-riprog],[data-tab],[data-prendi],[data-lascia],[data-posto],[data-txt],[data-coppia],[data-close],#nApri,#reload,#logout');
+  const el = e.target.closest('[data-vista],[data-installa],[data-modg],[data-riprog],[data-tab],[data-prendi],[data-lascia],[data-extra],[data-posto],[data-txt],[data-coppia],[data-close],#nApri,#reload,#logout');
   // il modulo "Nuova giornata" si chiude solo con Annulla, per non perdere i dati con un clic fuori
   if (!el) { if (e.target.id === 'modalBg' && !NG) chiudiModal(); return; }
   if (el.id === 'nApri'){ modalNuovaGiornata(); return; }
@@ -1031,6 +1083,13 @@ document.addEventListener('click', e => {
     const [mat,r,c,t] = unkey(decode(el.dataset.lascia));
     if (!confirm('Vuoi davvero lasciare questo turno? Il posto torna libero per gli altri.')) return;
     azione('lasciaPosto', [mat, r, c, t], 'Turno lasciato.');
+    return;
+  }
+  if (el.dataset.extra){
+    const [mat,r,c,t,x] = unkey(decode(el.dataset.extra));
+    const piu = x === '1';
+    if (!confirm(piu ? 'Aggiungo un posto libero a questo turno? Nel foglio la cella diventa "' + (t ? t + ' + C' : 'C') + '".' : 'Tolgo un posto libero da questo turno? Il turno resta con almeno un posto.')) return;
+    azione('postoExtra', [mat, r, c, t, piu], piu ? 'Posto aggiunto' : 'Posto tolto');
     return;
   }
   if (el.dataset.posto){ const [m,r,c,t,tipo] = unkey(decode(el.dataset.posto)); modalPosto(m, r, c, t, tipo); return; }

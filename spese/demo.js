@@ -10,7 +10,7 @@ window.SpeseDemo = (function () {
   var nuovo = /demo=nuovo/.test(location.search); // volontario senza richieste né conto
   var io = nuovo ? { email: 'giada.neri@classlab.it', nome: 'Giada Neri', livello: 4, organizzatore: false }
     : volontario ? { email: 'mario.rossi@classlab.it', nome: 'Mario Rossi', livello: 3, organizzatore: false }
-    : { email: 'silvio.ambrosio@classlab.it', nome: 'Silvio Ambrosio', livello: 1, organizzatore: true };
+    : { email: 'organizzatore.prova@classlab.it', nome: 'Organizzatore Prova', livello: 1, organizzatore: true };
   var avvisoSpento = false;
   function oggi() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function giorni(n) { var d = new Date(Date.now() - n * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -30,12 +30,31 @@ window.SpeseDemo = (function () {
       voci: [{ n: 1, data: giorni(8), categoria: 'Materiali didattici', motivo: 'Cipolle, sale e detersivo per estrazione DNA', importo: 12, scontrino: true, link: '#' },
              { n: 2, data: giorni(8), categoria: 'Trasporti', motivo: 'Treno Trieste–Pordenone per uscita a Travesio', importo: 50, scontrino: true, link: '#' }] },
     { codice: 'SP-2026-0002', inviata: giorni(12) + ' 20:01', email: 'mario.rossi@classlab.it', nome: 'Mario Rossi', totale: 18.5, stato: 'Rimborsata', senzaScontrino: 0, avvisi: '',
-      conto: 'Silvio (personale)', rimborsata: giorni(9), gestitaDa: 'silvio.ambrosio@classlab.it',
+      conto: 'Silvio (personale)', rimborsata: giorni(9), gestitaDa: 'organizzatore.prova@classlab.it',
       voci: [{ n: 1, data: giorni(14), categoria: 'Eventi', motivo: 'Acqua e merenda per giornata di formazione', importo: 18.5, scontrino: true, link: '#' }] },
     { codice: 'SP-2026-0001', inviata: giorni(20) + ' 22:30', email: 'anna.bianchi@classlab.it', nome: 'Anna Bianchi', totale: 35, stato: 'Respinta', senzaScontrino: 1, avvisi: '',
       motivoRifiuto: 'Spesa non concordata prima con gli organizzatori.', gestitaDa: 'giulio.prodan@classlab.it',
       voci: [{ n: 1, data: giorni(21), categoria: 'Altro', motivo: 'Cena dopo il laboratorio', importo: 35, scontrino: false }] }
   ];
+  // Scheda «Log» del foglio, dal più vecchio (come lo script la restituisce)
+  var S_ = 'organizzatore.prova@classlab.it', G_ = 'giulio.prodan@classlab.it';
+  function ev(quando, chi, codice, azione, dettagli) { return { quando: quando, chi: chi, codice: codice, azione: azione, dettagli: dettagli || '' }; }
+  var log = [
+    ev(giorni(20) + ' 22:30', 'anna.bianchi@classlab.it', 'SP-2026-0001', 'Inviata', '€ 35,00, 1 voci, 1 senza scontrino'),
+    ev(giorni(19) + ' 19:05', G_, 'SP-2026-0001', 'respingi', 'Spesa non concordata prima con gli organizzatori.'),
+    ev(giorni(12) + ' 20:01', 'mario.rossi@classlab.it', 'SP-2026-0002', 'Inviata', '€ 18,50, 1 voci, 0 senza scontrino'),
+    ev(giorni(12) + ' 20:03', 'mario.rossi@classlab.it', '', 'Conto aggiornato', 'IT60 •••• 3456'),
+    ev(giorni(11) + ' 21:40', S_, 'SP-2026-0002', 'approva', ''),
+    ev(giorni(9) + ' 18:12', S_, 'SP-2026-0002', 'rimborsa', 'Silvio (personale), ' + giorni(9)),
+    ev(giorni(6) + ' 09:15', 'luca.verdi@classlab.it', 'SP-2026-0003', 'Inviata', '€ 62,00, 2 voci, 0 senza scontrino'),
+    ev(giorni(5) + ' 20:30', S_, 'SP-2026-0003', 'respingi', 'Manca lo scontrino del treno.'),
+    ev(giorni(5) + ' 22:10', S_, 'SP-2026-0003', 'riapri', 'era Respinta'),
+    ev(giorni(4) + ' 19:00', G_, 'SP-2026-0003', 'approva', ''),
+    ev(giorni(4) + ' 19:02', G_, 'SP-2026-0003', 'nota', 'Scontrino del treno arrivato via email.'),
+    ev(giorni(2) + ' 21:10', 'mario.rossi@classlab.it', 'SP-2026-0004', 'Inviata', '€ 46,90, 1 voci, 0 senza scontrino'),
+    ev(giorni(0) + ' 18:42', 'anna.bianchi@classlab.it', 'SP-2026-0005', 'Inviata', '€ 23,60, 2 voci, 1 senza scontrino')
+  ];
+  function adesso() { return oggi() + ' ' + new Date().toTimeString().slice(0, 5); }
   function attesa(x) { return new Promise(function (ok) { setTimeout(function () { ok(JSON.parse(JSON.stringify(x))); }, 350); }); }
   function storico() {
     var out = [];
@@ -48,7 +67,7 @@ window.SpeseDemo = (function () {
       var d = { utente: io, conto: conti[io.email] ? { intestatario: conti[io.email].intestatario, iban: conti[io.email].iban } : null,
         richieste: io.organizzatore ? richieste : richieste.filter(function (r) { return r.email === io.email; }),
         storico: storico(), oggi: oggi(), test: true, maxFileMb: 10, avvisoContoSpento: avvisoSpento };
-      if (io.organizzatore) { d.conti = conti; d.urlFoglio = '#'; }
+      if (io.organizzatore) { d.conti = conti; d.urlFoglio = '#'; d.log = log; }
       return attesa(d);
     },
     invia: function (r) {
@@ -59,12 +78,14 @@ window.SpeseDemo = (function () {
       richieste.unshift({ codice: codice, inviata: oggi() + ' ' + new Date().toTimeString().slice(0, 5), email: io.email, nome: io.nome, totale: e.totale,
         stato: 'Inviata', senzaScontrino: e.senzaScontrino, avvisi: '',
         voci: r.voci.map(function (v, i) { return { n: i + 1, data: v.data, categoria: v.categoria, motivo: v.motivo, importo: L.cent(L.numero(v.importo)), scontrino: !!v.file, link: v.file ? '#' : '' }; }) });
+      log.push(ev(adesso(), io.email, codice, 'Inviata', L.euro(e.totale) + ', ' + r.voci.length + ' voci, ' + e.senzaScontrino + ' senza scontrino'));
       return attesa({ codice: codice, totale: e.totale, avvisi: e.avvisi });
     },
     avvisoConto: function (spento) { avvisoSpento = !!spento; return attesa({ avvisoContoSpento: avvisoSpento }); },
     salvaConto: function (c) {
       if (!L.ibanValido(c.iban)) return Promise.reject(new Error('IBAN non valido: controllalo.'));
       conti[io.email] = { nome: io.nome, intestatario: c.intestatario, iban: L.ibanLeggibile(c.iban) };
+      log.push(ev(adesso(), io.email, '', 'Conto aggiornato', L.ibanMascherato(c.iban)));
       return attesa({ intestatario: c.intestatario, iban: L.ibanLeggibile(c.iban) });
     },
     decidi: function (codice, azione, d) {
@@ -72,8 +93,11 @@ window.SpeseDemo = (function () {
       if (azione === 'approva') { r.stato = 'Approvata'; r.gestitaDa = io.email; }
       if (azione === 'respingi') { r.stato = 'Respinta'; r.motivoRifiuto = d.motivo; r.gestitaDa = io.email; }
       if (azione === 'rimborsa') { r.stato = 'Rimborsata'; r.conto = d.conto; r.rimborsata = d.data; }
-      if (azione === 'riapri') { r.stato = 'Inviata'; r.conto = ''; r.rimborsata = ''; r.motivoRifiuto = ''; }
+      var prima = r.stato;
+      if (azione === 'riapri') { r.stato = 'Inviata'; r.conto = ''; r.rimborsata = ''; r.motivoRifiuto = ''; r.gestitaDa = ''; }
       if (azione === 'nota') r.note = d.testo;
+      log.push(ev(adesso(), io.email, codice, azione, azione === 'respingi' ? d.motivo : azione === 'rimborsa' ? d.conto + ', ' + d.data :
+        azione === 'riapri' ? 'era ' + prima : azione === 'nota' ? d.testo : ''));
       return attesa({ codice: codice, stato: r.stato });
     }
   };
