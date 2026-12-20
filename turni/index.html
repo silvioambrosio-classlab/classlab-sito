@@ -257,7 +257,12 @@ async function carica(){
   catch(e){ toast(e.message, true); document.getElementById('main').innerHTML = '<div class="empty">Impossibile caricare i turni: '+esc(e.message)+'</div>'; }
 }
 async function azione(fn, args, msg){
-  try { S.dati = await call(fn, ...args); render(); if (msg) toast(msg); }
+  try {
+    S.dati = await call(fn, ...args); render();
+    // Dal 2026-12-20: lo script avvisa se una regola condizionale del foglio copre il colore scritto
+    const avvisi = (S.dati && S.dati.avvisi) || [];
+    if (avvisi.length) toast(avvisi.join(' '), true); else if (msg) toast(msg);
+  }
   catch(e){ toast(e.message, true); if (S.token) carica(); }
 }
 
