@@ -35,7 +35,9 @@ window.AREA_TEAM = [
     link: "/materiali/",
     icona: "checklist",
     nuovaScheda: false,
-    livelli: [1, 2]
+    // livelli 1-4, non gli studenti FSL (dal 27/12/2026); ogni spunta finisce nel log
+    // (il controllo vero lo fa lo script "ClassLab - Materiali", LIVELLO_MASSIMO)
+    livelli: [1, 2, 3, 4]
   },
   {
     titolo: "Documenti e formazione",

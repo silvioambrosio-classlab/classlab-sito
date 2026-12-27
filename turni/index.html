@@ -220,7 +220,7 @@
 
 <script src="config.js"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="../assets/js/area-team-dati.js?v=b3922d2c"></script>
+<script src="../assets/js/area-team-dati.js?v=cd8f66ac"></script>
 <script>
 /* ---------- configurazione: i valori sono in config.js ---------- */
 const API_URL = (window.TURNI_CONFIG || {}).API_URL;
@@ -268,7 +268,7 @@ async function azione(fn, args, msg){
 
 /* ---------- checklist materiali dentro l'app (solo livelli abilitati) ----------
    I livelli che vedono la checklist sono quelli della scheda "Checklist materiali"
-   in ../assets/js/area-team-dati.js (oggi 1 e 2): si cambiano solo lì.
+   in ../assets/js/area-team-dati.js (dal 27/12/2026 da 1 a 4): si cambiano solo lì.
    Gli altri utenti non vedono nessuna differenza. Il controllo vero resta nello script dei materiali. */
 function livelliChecklist(){
   const v = (window.AREA_TEAM || []).find(x => /\/materiali\/?$/.test(x.link || ''));

@@ -111,6 +111,9 @@
   .pill{display:inline-block;font-size:11px;border-radius:999px;padding:0 7px;margin-left:6px;font-weight:700;vertical-align:1px}
   .pill.prep{background:var(--warn-bg);color:var(--warn)} .pill.late{background:var(--bad-bg);color:var(--bad)}
 
+  .pill.fatta{background:var(--verde-soft);color:var(--verde)}
+  .lg{padding:9px 2px;border-bottom:1px solid #f1f4f8;color:var(--ink)} .lg:last-child{border-bottom:0}
+  .lg .nt{color:var(--muted);font-size:12.5px} .lg .pill{margin:0 4px 0 0}
   .list{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:4px 12px}
   .empty{text-align:center;color:var(--muted);padding:44px 10px}
   table.tot{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
@@ -191,7 +194,7 @@
    Legge turni + catalogo dall'API (Apps Script), calcola kit e materiali qui.
    ===================================================================== */
 const API_URL = (window.MATERIALI_CONFIG || {}).API_URL;
-const S = { io:'', data:null, uscite:[], stato:{}, tab:'uscite', range:'30', area:'TUTTE', persona:'', aperte:new Set(), token:null, utente:null };
+const S = { io:'', data:null, uscite:[], stato:{}, tab:'uscite', range:'30', area:'TUTTE', persona:'', aperte:new Set(), token:null, utente:null, log:null, logChi:'' };
 
 /* ========= Utilità ========= */
 const MESI = {gen:0,feb:1,mar:2,apr:3,mag:4,giu:5,lug:6,ago:7,set:8,ott:9,nov:10,dic:11,jan:0,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,dec:11};
@@ -536,19 +539,40 @@ function viewCatalogo(){
     <ul>${m.map(x=>`<li>${esc(x.nome)} <span>— ${numFmt(x.per[l.codice])}${x.condiviso?' · condiviso':''}${x.max?' · 1 per kit':''}</span></li>`).join('') || '<li><span>nessun materiale</span></li>'}</ul></div>`; }).join('')}</div>`;
 }
 
+/* ========= Log delle modifiche (solo chi è in LOG_LETTORI nello script) ========= */
+const nomeIntero = email => String(email||'').split('@')[0].split('.').map(x => x ? x[0].toUpperCase()+x.slice(1) : '').join(' ');
+function viewLog(){
+  if(!S.log) return `<div class="empty">Leggo il log…</div>`;
+  if(!S.log.righe.length) return `<div class="empty">Nessuna modifica registrata. Il log parte dalla prima spunta messa o tolta dopo la sua attivazione.</div>`;
+  const chi = [...new Set(S.log.righe.map(r=>r.chi))].sort();
+  const righe = S.log.righe.filter(r => !S.logChi || r.chi===S.logChi);
+  const uscita = k => { const p = String(k).split('|'), u = S.uscite.find(u => u.key===p.slice(0,3).join('|')), g = p[0].split('-');
+    return g[2]+'/'+g[1]+' · '+(u ? u.scuola : p[2]); };
+  return `<div class="tools"><select id="logChi" aria-label="Persona nel log"><option value="">Tutte le persone</option>${chi.map(c=>`<option value="${esc(c)}" ${c===S.logChi?'selected':''}>${esc(nomeIntero(c))}</option>`).join('')}</select>
+    <span class="agg">${righe.length} modifiche${S.log.totale>S.log.righe.length?' (le ultime '+S.log.righe.length+' di '+S.log.totale+': tutte nel foglio)':''}<button class="btn small" id="aggiornaLog">↻</button></span></div>
+    <div class="list">${righe.map(r => `<div class="lg"><span class="pill ${/tolta/.test(r.azione)?'late':'fatta'}">${esc(r.azione)}</span> <b>${esc(r.materiale)}</b> <span class="nt">${esc(r.gruppo)}</span>
+      <div class="nt"><b>${esc(nomeIntero(r.chi))}</b> · ${esc(r.quando)} · uscita ${esc(uscita(r.chiave))}</div><div class="nt">Prima: ${esc(r.prima)}</div></div>`).join('')}</div>`;
+}
+async function caricaLog(){
+  try { S.log = await call('getLog'); }
+  catch(e){ S.log = S.log || { righe:[], totale:0 }; toast('Non riesco a leggere il log: '+e.message); }
+  if(S.tab==='log') render();
+}
+
 function render(){
   if(!S.data) return;
+  if(S.tab==='log' && !S.data.vedeLog) S.tab = 'uscite';
   const urg = prepItems().filter(v => !fatto(v.key) && giorni(v.quando, oggi())<=3).length;
-  const tabs = [['uscite','Uscite', visibili().length, ''], ['prep','Da preparare', urg, urg?'warn':''], ['totali','Totali','',''], ['catalogo','Catalogo','','']];
+  const tabs = [['uscite','Uscite', visibili().length, ''], ['prep','Da preparare', urg, urg?'warn':''], ['totali','Totali','',''], ['catalogo','Catalogo','',''], ...(S.data.vedeLog ? [['log','Log','','']] : [])];
   document.getElementById('tabs').innerHTML = tabs.map(([k,t,n,c]) => `<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}${n!==''?`<span class="n ${c}">${n}</span>`:''}</button>`).join('');
   const nomi = nomiTeam(), fis = S.areeAttive && S.areeAttive.has('FISICA') && S.areeAttive.size>1;
   if(!fis) S.area = 'TUTTE';
-  const tools = S.tab==='catalogo' ? '' : `<div class="tools">
+  const tools = S.tab==='catalogo' || S.tab==='log' ? '' : `<div class="tools">
     <select id="persona" aria-label="Persona"><option value="">Tutto il team</option>${S.io?`<option value="${esc(S.io)}" ${S.persona===S.io?'selected':''}>Solo le mie uscite</option>`:''}${nomi.filter(n=>n!==S.io).map(n=>`<option ${n===S.persona?'selected':''}>${esc(n)}</option>`).join('')}</select>
     ${S.tab!=='prep' ? `<select id="range" aria-label="Periodo">${[['7','Prossimi 7 giorni'],['14','Prossimi 14 giorni'],['30','Prossimi 30 giorni'],['all','Tutte le prossime'],['past','Passate']].map(([v,t])=>`<option value="${v}" ${S.range===v?'selected':''}>${t}</option>`).join('')}</select>` : ''}
     ${fis ? `<select id="area"><option value="TUTTE">Tutte le aree</option><option value="BIO" ${S.area==='BIO'?'selected':''}>Biologia</option><option value="FISICA" ${S.area==='FISICA'?'selected':''}>Fisica</option></select>` : ''}
     <span class="agg">Turni letti alle ${esc((S.data.aggiornato||'').split(' ')[1]||'')}<button class="btn small" id="aggiorna">↻</button></span></div>`;
-  const v = S.tab==='uscite' ? viewUscite() : S.tab==='prep' ? viewPrep() : S.tab==='totali' ? viewTotali() : viewCatalogo();
+  const v = S.tab==='uscite' ? viewUscite() : S.tab==='prep' ? viewPrep() : S.tab==='totali' ? viewTotali() : S.tab==='log' ? viewLog() : viewCatalogo();
   document.getElementById('main').innerHTML = tools + v;
 }
 
@@ -602,13 +626,14 @@ async function spunta(chiavi, val){
 
 /* ========= Eventi ========= */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-tab],[data-apri],[data-tutti],[data-stampa],#aggiorna,#esci');
+  const t = e.target.closest('[data-tab],[data-apri],[data-tutti],[data-stampa],#aggiorna,#aggiornaLog,#esci');
   if(!t) return;
-  if(t.dataset.tab){ S.tab = t.dataset.tab; render(); window.scrollTo(0,0); }
+  if(t.dataset.tab){ S.tab = t.dataset.tab; render(); window.scrollTo(0,0); if(S.tab==='log') caricaLog(); }
   else if(t.dataset.apri){ const k = t.dataset.apri; S.aperte.has(k) ? S.aperte.delete(k) : S.aperte.add(k); t.parentElement.classList.toggle('open'); }
   else if(t.dataset.tutti !== undefined){ spunta(t.dataset.tutti.split('\n'), t.dataset.val==='1'); }
   else if(t.dataset.stampa){ const d = t.closest('.day'); d.classList.add('stampa'); window.print(); setTimeout(()=>d.classList.remove('stampa'), 500); }
   else if(t.id==='aggiorna'){ toast('Aggiorno dai turni…'); carica(); }
+  else if(t.id==='aggiornaLog'){ caricaLog(); }
   else if(t.id==='esci'){ esci(); }
 });
 document.addEventListener('change', e => {
@@ -616,6 +641,7 @@ document.addEventListener('change', e => {
   if(k){ spunta([k], e.target.checked); return; }
   if(e.target.id==='persona'){ S.persona = e.target.value; try { localStorage.setItem('matPersona', S.persona); } catch(x){} render(); }
   if(e.target.id==='range'){ S.range = e.target.value; render(); }
+  if(e.target.id==='logChi'){ S.logChi = e.target.value; render(); }
   if(e.target.id==='area'){ S.area = e.target.value; render(); }
 });
 let tt; function toast(m){ const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('show'), 2600); }
