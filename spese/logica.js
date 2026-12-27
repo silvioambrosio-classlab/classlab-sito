@@ -199,6 +199,11 @@ var SpeseLogica = (function () {
       avvisi.push('oltre il limite di ' + euro(tetto) + (t.quantita === 'pasti' ? ' a pasto' : ' a notte') + ' per persona (massimo ' + euro(q * p * tetto) + ' per ' + p + (p === 1 ? ' persona' : ' persone') + ')');
     }
     if (dipendente && isKm(v)) avvisi.push('chilometri di un dipendente o collaboratore: valgono il contratto e la normativa fiscale (art. 7)');
+    if (isKm(v) && q > 0) { // kmMappa: andata e ritorno calcolati dalla mappa della pagina
+      var m = numero(v.kmMappa), virgola = function (n) { return String(n).replace('.', ','); };
+      if (!(m > 0)) avvisi.push('chilometri scritti a mano, senza calcolo della mappa (' + virgola(q) + ' km)');
+      else if (Math.abs(q - m) > 0.001) avvisi.push('chilometri modificati a mano: ' + virgola(q) + ' km invece dei ' + virgola(m) + ' km calcolati dalla mappa');
+    }
     if (dataValida(v.data) && oggi) {
       if (inRitardo(v, oggi)) cd('richiesta fuori termine (scadeva il ' + ggmm(scadenzaRichiesta(v.data)) + ')');
       if (t.urgente && oggi > piuGiorni(v.data, GIORNI.urgente)) avvisi.push('acquisto urgente inserito dopo ' + GIORNI.urgente + ' giorni');
@@ -214,7 +219,7 @@ var SpeseLogica = (function () {
 
   /**
    * Controlla una richiesta prima dell'invio (pagina e server).
-   * r = { voci:[{data, attivita, categoria, motivo, importo, quantita, partenza, arrivo, condivisa:['Nome', …], autDa, autIl, scontrino:bool}],
+   * r = { voci:[{data, attivita, categoria, motivo, importo, quantita, kmMappa, partenza, arrivo, condivisa:['Nome', …], autDa, autIl, scontrino:bool}],
    *       dichiarazioni:{…}, conto:{intestatario, iban}|null, ritardo:'', dipendente:bool }
    * opz = { oggi, contoSalvato:bool, storico:[…], terzi:bool, livello:n }
    * → { errori:[], avvisi:[], totale, senzaScontrino, consiglio:bool }
