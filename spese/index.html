@@ -98,11 +98,21 @@
   .mappa{height:280px;border:1px solid var(--line);border-radius:10px;background:var(--info-bg);position:relative;z-index:0;overflow:hidden}
   .punto{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;color:#fff;background:var(--blu);font-size:11px}
   .punto.B{background:var(--bad)}
+  .punto.T{background:var(--navy)}
   .mappa .punto{width:26px;height:26px;font-size:14px;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4)}
   .luogo{position:relative}
   .sugg{position:absolute;left:0;right:0;top:100%;z-index:3;background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.18);max-height:260px;overflow-y:auto}
-  .sugg button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 11px;font-size:13.5px;color:var(--ink);cursor:pointer}
+  .sugg div{display:flex}
+  .sugg button{flex:1;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 11px;font-size:13.5px;color:var(--ink);cursor:pointer}
   .sugg button:hover,.sugg button:focus{background:var(--cielo)}
+  .sugg button.via{flex:none;width:44px;text-align:center;color:var(--muted)}
+  .luogo .togli{position:absolute;right:0;top:-6px;padding:3px 6px}
+  .tappe{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}
+  .mappa:has(.menu-punto) .leaflet-control-zoom{display:none}
+  .menu-punto{font-family:"Montserrat",system-ui,sans-serif;color:var(--testo)}
+  .menu-punto p{margin:0 0 8px!important;font-size:13px;font-weight:600}
+  .menu-punto .azioni{margin:0 0 10px;gap:6px}
+  .menu-punto input{margin-bottom:6px;font-size:13px}
   .sugg p{margin:0;padding:9px 11px;font-size:13px;color:var(--muted)}
   @media (max-width:620px){.griglia .due:has(.luogo){grid-template-columns:1fr}}
   input[readonly]{background:var(--info-bg)}
@@ -215,7 +225,7 @@
 <script src="config.js?v=1"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
 <script src="logica.js?v=4"></script>
-<script src="tratta.js?v=1"></script>
+<script src="tratta.js?v=2"></script>
 <script src="demo.js?v=3"></script>
 <script>
 /* =====================================================================
@@ -463,7 +473,7 @@ function richiesta() {
   return {
     per: S.per, ritardo: S.ritardo, dipendente: S.dip,
     voci: S.voci.map(perLogica).map(v => ({ data: v.data, attivita: v.attivita, categoria: v.categoria, motivo: v.motivo, importo: L.isKm(v) ? L.importoVoce(v) : v.importo,
-      quantita: v.quantita, kmMappa: v.kmMappa || '', partenza: v.partenza, arrivo: v.arrivo, condivisa: v.condivisa, autDa: v.autDa, autIl: v.autIl, scontrino: v.scontrino,
+      quantita: v.quantita, kmMappa: v.kmMappa || '', partenza: v.partenza, arrivo: L.isKm(v) ? Tratta.arrivo(v) : v.arrivo, condivisa: v.condivisa, autDa: v.autDa, autIl: v.autIl, scontrino: v.scontrino,
       file: v.file ? { nome: v.file.nome, tipo: v.file.tipo, base64: v.file.base64 } : null })),
     dichiarazioni: S.dich,
     // conto inviato solo se l'IBAN è stato scritto (l'intestatario è già precompilato col nome)
