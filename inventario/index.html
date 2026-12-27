@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inventario della sede · ClassLab</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14365f">
+<link rel="icon" href="../assets/img/favicon.png">
+<link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+<link rel="preload" href="../assets/fonts/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  @font-face{font-family:"Montserrat";src:url("../assets/fonts/montserrat-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+  :root{--navy:#14365f;--blu:#0b6ba6;--cielo:#e3f2fc;--arancio:#f29a2e;--bg:#f6f9fc;--ink:#0f172a;--testo:#334155;--muted:#5b6b80;--line:#dbe3ec;
+    --bad:#b42318;--bad-bg:#fdecea;--warn:#8a4e00;--warn-bg:#fff4e0;--ok:#2f7d3b;--r:12px}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:"Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--testo);font-size:15px;line-height:1.45}
+  button,select,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .hidden{display:none!important}
+  .wrap{max-width:760px;margin:0 auto;padding:0 16px}
+  a{color:var(--blu)}
+  h2{font-size:19px;color:var(--ink);margin:0;line-height:1.25}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  :focus-visible{outline:3px solid #7fbce6;outline-offset:1px}
+
+  #login,#negato{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card-c{background:#fff;border:1px solid var(--line);border-radius:20px;max-width:420px;width:100%;padding:32px 24px;text-align:center}
+  .card-c img{width:76px;height:76px;border-radius:18px}
+  .card-c h1{font-size:22px;margin:14px 0 6px;color:var(--ink)}
+  .card-c p{margin:0 0 20px}
+  #gbtn{display:flex;justify-content:center;min-height:44px}
+  #loginErr{color:var(--bad);font-size:14px;margin:12px 0;min-height:1em}
+
+  header.top{background:var(--navy);color:#fff}
+  .bar{display:flex;align-items:center;gap:12px;padding:12px 0 4px}
+  .bar a{color:#fff;text-decoration:none;font-size:20px;padding:4px 8px 4px 0}
+  .bar h1{font-size:18px;margin:0;flex:1}
+  .who{font-size:12.5px;display:flex;align-items:center;gap:8px;min-width:0}
+  .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:44vw}
+  .who button{background:none;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:4px 10px;color:#fff}
+  .tabs{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 -8px}
+  .tabs button{background:none;border:0;color:#dbe7f3;padding:11px 8px;border-bottom:3px solid transparent;font-weight:600;font-size:14px;white-space:nowrap}
+  .tabs button[aria-current]{color:#fff;border-bottom-color:var(--arancio)}
+  .demo{background:var(--arancio);color:#1f1300;text-align:center;font-size:13px;font-weight:600;padding:5px 10px}
+  .carica{position:fixed;top:0;left:0;right:0;height:3px;background:var(--arancio);z-index:40;animation:car 1.2s ease-in-out infinite;transform-origin:left}
+  @keyframes car{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+  main.wrap{padding-top:20px;padding-bottom:150px}
+  .avviso{background:var(--warn-bg);color:var(--warn);border-radius:var(--r);padding:12px 14px;margin-bottom:16px;font-size:14px}
+  .avviso.bad{background:var(--bad-bg);color:var(--bad)}
+  .avviso ul{margin:4px 0 0;padding-left:18px}
+  .btn{border:1px solid #c3cedb;background:#fff;border-radius:10px;padding:10px 15px;color:var(--ink);font-weight:600;min-height:44px}
+  .btn:hover{border-color:var(--blu)}
+  .btn.prim{background:var(--blu);border-color:var(--blu);color:#fff}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btn.link{border:0;background:none;color:var(--blu);padding:6px 0;min-height:0}
+  .azioni{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  input[type=text],input[type=search],select{width:100%;border:1px solid #c3cedb;border-radius:10px;background:#fff;color:var(--ink);padding:11px 12px;font-size:16px}
+  label.campo{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
+
+  .lista{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin:14px 0 0;padding:0;list-style:none}
+  .lista>li{border-top:1px solid var(--line)} .lista>li:first-child{border-top:0}
+  .scatola{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;width:100%;padding:14px;background:none;border:0;text-align:left}
+  .scatola:hover{background:#f7fbff}
+  .cod{background:var(--cielo);color:var(--navy);font-weight:700;border-radius:8px;text-align:center;padding:8px 0;font-size:14px}
+  .scatola b,.mat b{color:var(--ink);display:block}
+  .segno{font-size:13px;font-weight:600;white-space:nowrap}
+  .basso{color:var(--warn)} .finito{color:var(--bad)}
+  .vuoto{padding:28px 16px;text-align:center;color:var(--muted)}
+
+  .testa{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+  .modi{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #c3cedb;border-radius:10px;overflow:hidden;margin-top:16px;background:#fff}
+  .modi button{background:none;border:0;border-left:1px solid #c3cedb;padding:12px 4px;font-weight:600}
+  .modi button:first-child{border-left:0}
+  .modi button[aria-pressed=true]{background:var(--navy);color:#fff}
+  .mat{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 14px}
+  .mat.scelto{background:#f1f8fe}
+  .mat .btn.link{font-size:13px;font-weight:500}
+  .passo{display:flex}
+  .passo button{width:46px;height:46px;border:1px solid #c3cedb;background:#fff;font-size:22px;line-height:1;color:var(--navy)}
+  .passo button:first-child{border-radius:10px 0 0 10px} .passo button:last-child{border-radius:0 10px 10px 0}
+  .passo input{width:64px;height:46px;border:1px solid #c3cedb;border-width:1px 0;border-radius:0;text-align:center;font-weight:700;padding:0;font-variant-numeric:tabular-nums}
+  .piede{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom));z-index:5}
+  .piede .wrap{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+
+  .mov{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 14px}
+  .mov .n{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+  .filtri{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+  .etichette{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
+  .et{background:#fff;border:1px solid #8a97a8;border-radius:8px;padding:10px;display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;color:#000;break-inside:avoid}
+  .et svg{width:120px;height:120px;display:block}
+  .et .c{font-size:26px;font-weight:800;line-height:1.1} .et .nome{font-weight:700;font-size:15px;line-height:1.25} .et .pos{font-size:12.5px;margin-top:4px}
+
+  dialog{border:0;border-radius:16px;padding:22px;width:min(440px,calc(100vw - 32px));color:var(--testo)}
+  dialog::backdrop{background:rgba(15,23,42,.5)}
+  dialog h3{margin:0;color:var(--ink);font-size:18px}
+  dialog .azioni{justify-content:flex-end}
+  .err{color:var(--bad);font-size:14px;margin:12px 0 0}
+  .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;width:max-content;max-width:90vw;text-align:center}
+  .toast.on{opacity:1}
+  @media (max-width:420px){.tabs{justify-content:space-between}.tabs button{padding:11px 5px;font-size:13px}}
+  @media (prefers-reduced-motion:reduce){.carica{animation:none}.toast{transition:none}}
+  @media print{
+    @page{margin:10mm}
+    body{background:#fff} header.top,.nostampa,.toast,.carica{display:none!important}
+    main.wrap{max-width:none;padding:0} .etichette{grid-template-columns:1fr 1fr;gap:5mm;margin:0} .et{border-radius:0}
+  }
+</style>
+</head>
+<body>
+
+<section id="login" class="hidden"><div class="card-c">
+  <img src="../turni/icona-192.png" alt="">
+  <h1>Inventario della sede</h1>
+  <p id="loginTesto">Accedi con il tuo account Google <b>@classlab.it</b>.</p>
+  <div id="gbtn"></div><div id="loginErr" aria-live="polite"></div>
+  <a href="../area-team.html">Torna all'area team</a>
+</div></section>
+
+<section id="negato" class="hidden"><div class="card-c">
+  <img src="../turni/icona-192.png" alt="">
+  <h1>Pagina non disponibile</h1>
+  <p id="negatoMsg"></p>
+  <p><button type="button" class="btn" onclick="location.reload()">Riprova</button></p>
+  <a href="../area-team.html">Torna all'area team</a>
+</div></section>
+
+<div id="app" class="hidden">
+  <header class="top">
+    <div id="demoBar" class="demo hidden">Prova con dati inventati: niente viene salvato.</div>
+    <div class="wrap">
+      <div class="bar"><a href="../area-team.html" aria-label="Torna all'area team">←</a><h1>Inventario</h1><div class="who" id="who"></div></div>
+      <nav class="tabs" id="tabs" aria-label="Sezioni"></nav>
+    </div>
+  </header>
+  <main class="wrap" id="main"></main>
+</div>
+<dialog id="fin"></dialog>
+<div class="toast" id="toast" role="status"></div>
+<div class="carica hidden" id="carica"></div>
+
+<script src="../turni/config.js"></script>
+<script src="config.js?v=1"></script>
+<script src="../assets/js/team-auth.js?v=bba1f888"></script>
+<script src="logica.js?v=1"></script>
+<script src="qr.js?v=1"></script>
+<script src="demo.js?v=1"></script>
+<script>
+/* =====================================================================
+   CLASSLAB · INVENTARIO DELLA SEDE
+   ---------------------------------------------------------------------
+   Ogni scatola ha un QR con l'indirizzo /inventario/?s=S01. Inquadrandolo
+   si apre la scatola: si scrive quanto si prende, si aggiunge o si conta.
+   Solo per Silvio, Giulio, info@ e Davide: il controllo vero lo fa lo
+   script "ClassLab - Inventario" (CONFIG.PERSONE).
+   Dati: foglio "ClassLab - Inventario" in Drive › ClassLab – Gestione.
+   Prova senza login: /inventario/?demo
+   ===================================================================== */
+const L = InvLogica, PAR = new URLSearchParams(location.search), DEMO = PAR.has('demo');
+const API = (window.INVENTARIO_CONFIG || {}).API_URL;
+const INDIRIZZO = 'https://www.classlab.it/inventario/?s='; // scritto nei QR: non cambiarlo dopo la stampa
+const call = (fn, ...a) => DEMO ? InventarioDemo[fn](...a) : TeamAuth.chiama(fn, ...a);
+const S = { d: null, vista: 'scatole', scatola: (PAR.get('s') || '').toUpperCase(), tipo: 'prelievo', q: {}, nota: '', op: '', sospesa: false, occupato: false, cerca: '', fScatola: '', fMat: '' };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n = L.testo;
+const contiene = a => S.d.articoli.filter(x => x.scatola === a).sort((x, y) => x.nome.localeCompare(y.nome, 'it'));
+const scatola = c => S.d.scatole.find(x => x.codice === c);
+const daComprare = () => S.d.articoli.filter(a => L.stato(a) !== 'ok').sort((a, b) => a.quantita - b.quantita || a.nome.localeCompare(b.nome, 'it'));
+const nomeDa = e => String(e).split('@')[0].split('.').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+const segno = a => ({ finito: '<span class="segno finito">Finito</span>', basso: '<span class="segno basso">Da comprare</span>', ok: '' }[L.stato(a)]);
+function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), 3500); }
+function mostra(id) { ['login', 'negato', 'app'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
+
+/* ---------- dati ---------- */
+async function carica() {
+  try { S.d = await call('avvio'); mostra('app'); disegna(); }
+  catch (e) {
+    if (e.auth) return;
+    $('negatoMsg').textContent = rete(e) ? 'Connessione assente o interrotta.' : e.message; mostra('negato');
+  }
+}
+const rete = e => e instanceof TypeError || e instanceof SyntaxError; // nessuna risposta leggibile dallo script
+/** Esegue una scrittura. Restituisce null se è andata bene, altrimenti l'errore. */
+async function scrivi(fn, arg) {
+  if (S.occupato) return new Error('Attendi la fine del salvataggio.');
+  S.occupato = true; $('carica').classList.remove('hidden');
+  try { S.d = await call(fn, arg); return null; } catch (e) { return e; }
+  finally { S.occupato = false; $('carica').classList.add('hidden'); }
+}
+
+/* ---------- navigazione: ogni scatola ha il suo indirizzo, "indietro" funziona ---------- */
+function vai(vista, codice) {
+  if (Object.keys(S.q).length && !confirm('Le quantità scritte non sono ancora registrate. Le lasci perdere?')) return;
+  azzera(); S.vista = vista; S.scatola = codice || '';
+  const p = new URLSearchParams(); if (DEMO) p.set('demo', ''); if (codice) p.set('s', codice);
+  history.pushState({ vista }, '', location.pathname + (String(p) ? '?' + String(p).replace('demo=', 'demo') : ''));
+  disegna(); scrollTo(0, 0);
+}
+addEventListener('popstate', e => { azzera(); S.vista = (e.state && e.state.vista) || 'scatole'; S.scatola = (new URLSearchParams(location.search).get('s') || '').toUpperCase(); if (S.d) disegna(); });
+addEventListener('beforeunload', e => { if (Object.keys(S.q).length) e.preventDefault(); });
+function azzera() { S.modifica = false; S.q = {}; S.nota = ''; S.op = ''; S.sospesa = false; S.tipo = 'prelievo'; }
+
+/* ---------- disegno ---------- */
+function disegna() {
+  const c = daComprare().length;
+  $('tabs').innerHTML = [['scatole', 'Scatole'], ['comprare', 'Da comprare' + (c ? ' (' + c + ')' : '')], ['movimenti', 'Movimenti'], ['etichette', 'Etichette']]
+    .map(([k, t]) => `<button type="button" onclick="vai('${k}')"${S.vista === k ? ' aria-current="page"' : ''}>${t}</button>`).join('');
+  const avvisi = S.d.avvisi.length ? `<div class="avviso nostampa"><b>Righe del foglio da correggere</b><ul>${S.d.avvisi.map(a => '<li>' + esc(a) + '</li>').join('')}</ul></div>` : '';
+  $('main').innerHTML = avvisi + (S.scatola ? vistaScatola() : { scatole: vistaScatole, comprare: vistaComprare, movimenti: vistaMovimenti, etichette: vistaEtichette }[S.vista]());
+}
+
+/* ---------- elenco delle scatole e ricerca ---------- */
+function vistaScatole() {
+  return `<label class="campo" for="cerca" style="margin-top:0">Cerca un materiale</label>
+    <input type="search" id="cerca" value="${esc(S.cerca)}" oninput="S.cerca=this.value;$('trovati').innerHTML=trovati()"><div id="trovati">${trovati()}</div>`;
+}
+function trovati() {
+  const q = S.cerca.trim().toLowerCase();
+  if (q) {
+    const r = S.d.articoli.filter(a => a.nome.toLowerCase().includes(q));
+    return `<ul class="lista">${r.map(a => `<li><button type="button" class="scatola" onclick="vai('scatole','${a.scatola}')"><span class="cod">${a.scatola}</span>
+      <span><b>${esc(a.nome)}</b>${esc(L.descrivi(a))} · ${esc(scatola(a.scatola).nome)}</span>${segno(a)}</button></li>`).join('') || '<li class="vuoto">Nessun materiale con questo nome.</li>'}</ul>`;
+  }
+  return `<ul class="lista">${S.d.scatole.map(s => {
+    const m = contiene(s.codice), b = m.filter(a => L.stato(a) !== 'ok').length;
+    return `<li><button type="button" class="scatola" onclick="vai('scatole','${s.codice}')"><span class="cod">${s.codice}</span>
+      <span><b>${esc(s.nome)}</b><span class="muted small">${esc(s.posizione || 'Posizione non indicata')} · ${m.length} ${m.length === 1 ? 'materiale' : 'materiali'}</span></span>
+      ${b ? `<span class="segno basso">${b} da comprare</span>` : ''}</button></li>`;
+  }).join('') || '<li class="vuoto">Nessuna scatola. Crea la prima.</li>'}</ul>
+  <div class="azioni"><button type="button" class="btn" onclick="modScatola('')">Aggiungi una scatola</button>
+  ${S.d.urlFoglio ? `<a class="btn" style="text-decoration:none" href="${esc(S.d.urlFoglio)}" target="_blank" rel="noopener">Apri il foglio Google</a>` : ''}</div>`;
+}
+
+/* ---------- una scatola: prendo, aggiungo, conto ---------- */
+const MODI = { prelievo: ['Prendo', 'Registra il prelievo'], carico: ['Aggiungo', 'Registra il carico'], conta: ['Conto', 'Registra la conta'] };
+function vistaScatola() {
+  const s = scatola(S.scatola);
+  if (!s) return `<div class="avviso">La scatola <b>${esc(S.scatola)}</b> non esiste nell'inventario.</div><button type="button" class="btn" onclick="vai('scatole')">Vedi tutte le scatole</button>`;
+  const m = contiene(s.codice);
+  return `<div class="testa"><div><h2>${s.codice} · ${esc(s.nome)}</h2><span class="muted">${esc(s.posizione || 'Posizione non indicata')}</span></div>
+      <button type="button" class="btn link" onclick="modScatola('${s.codice}')">Modifica</button></div>
+    ${S.sospesa ? `<div class="avviso bad" style="margin:14px 0 0"><b>Connessione interrotta.</b> Non so se la registrazione è arrivata. Premi di nuovo il pulsante in basso: se era già arrivata, non viene contata due volte.</div>` : ''}
+    <div class="modi" role="group" aria-label="Cosa fai">${Object.keys(MODI).map(k => `<button type="button" aria-pressed="${S.tipo === k}" ${S.sospesa ? 'disabled' : ''} onclick="modo('${k}')">${MODI[k][0]}</button>`).join('')}</div>
+    ${S.tipo === 'conta' ? '<p class="small muted" style="margin:10px 0 0">Scrivi quanti ne vedi ora nella scatola. Lascia vuoti i materiali che non conti.</p>' : ''}
+    <ul class="lista">${m.map(a => `<li class="mat" id="m-${a.id}">${corpo(a)}</li>`).join('') || '<li class="vuoto">La scatola è vuota.</li>'}</ul>
+    <div class="azioni"><button type="button" class="btn" onclick="modArticolo('')">Aggiungi un materiale</button>${m.length ? `<button type="button" class="btn" aria-pressed="${!!S.modifica}" onclick="S.modifica=!S.modifica;ridisegna()">${S.modifica ? 'Fine modifiche' : 'Modifica i materiali'}</button>` : ''}</div>
+    <div class="piede" id="piede">${piede()}</div>`;
+}
+function corpo(a) {
+  const v = S.q[a.id] == null ? '' : S.q[a.id], bl = S.sospesa ? 'disabled' : '';
+  return `<div><b>${esc(a.nome)}</b><span class="small">${esc(L.descrivi(a))}</span> ${segno(a)}</div>
+    <div class="passo"><button type="button" ${bl} aria-label="Togli uno: ${esc(a.nome)}" onclick="passo('${a.id}',-1)">−</button>
+      <input type="text" inputmode="decimal" autocomplete="off" ${bl} aria-label="Quantità: ${esc(a.nome)}" placeholder="${S.tipo === 'conta' ? '' : '0'}" value="${esc(v)}" onfocus="this.select()" oninput="scriviQ('${a.id}',this.value)">
+      <button type="button" ${bl} aria-label="Aggiungi uno: ${esc(a.nome)}" onclick="passo('${a.id}',1)">+</button></div>
+    ${S.modifica ? `<button type="button" class="btn link" style="justify-self:start" onclick="modArticolo('${a.id}')">Modifica</button>` : ''}`;
+}
+/** Ridisegna senza perdere le quantità scritte. */
+function ridisegna() { disegna(); Object.keys(S.q).forEach(id => { const x = $('m-' + id); if (x) x.classList.add('scelto'); }); }
+function modo(k) { S.tipo = k; S.q = {}; S.op = ''; disegna(); }
+function passo(id, d) {
+  const a = S.d.articoli.find(x => x.id === id), ora = L.numero(S.q[id]);
+  let v = (ora === null ? (S.tipo === 'conta' ? a.quantita : 0) : ora) + d;
+  if (S.tipo === 'prelievo' && v > a.quantita) { v = a.quantita; toast('Nella scatola risultano ' + L.descrivi(a) + '. Se ne vedi di più, usa «Conto».'); }
+  v = Math.max(0, v);
+  scriviQ(id, v === 0 && S.tipo !== 'conta' ? '' : n(v));
+  document.querySelector('#m-' + id + ' input').value = S.q[id] == null ? '' : S.q[id];
+}
+function scriviQ(id, v) {
+  if (String(v).trim() === '') delete S.q[id]; else S.q[id] = v;
+  S.op = ''; $('m-' + id).classList.toggle('scelto', S.q[id] != null); $('piede').innerHTML = piede();
+}
+function piede() {
+  const k = Object.keys(S.q).length;
+  return `<div class="wrap"><input type="text" maxlength="200" aria-label="Nota facoltativa" placeholder="Nota" value="${esc(S.nota)}" ${S.sospesa ? 'disabled' : ''} oninput="S.nota=this.value">
+    <button type="button" class="btn prim" id="btnReg" ${k ? '' : 'disabled'} onclick="registra()">${MODI[S.tipo][1]}${k ? ' (' + k + ')' : ''}</button></div>`;
+}
+async function registra() {
+  S.op = S.op || crypto.randomUUID();
+  const r = { op: S.op, scatola: S.scatola, tipo: S.tipo, nota: S.nota, righe: Object.keys(S.q).map(id => ({ id, q: S.q[id] })) };
+  // In attesa dopo un errore di rete i controlli locali si saltano: decide lo script
+  if (!S.sospesa) try { L.registra(S.d.articoli, r); } catch (e) { avviso('Controlla le quantità', e.message); return; }
+  $('btnReg').disabled = true; $('btnReg').textContent = 'Salvataggio…';
+  const e = await scrivi('registra', r);
+  if (!e) { azzera(); disegna(); toast('Registrato. Per correggere, apri «Movimenti» e premi «Annulla».'); return; }
+  if (e.auth) return; // compare l'accesso: le quantità scritte restano
+  S.sospesa = rete(e);
+  if (!S.sospesa) { S.op = ''; avviso('Registrazione non salvata', e.message); await scrivi('avvio'); }
+  ridisegna();
+}
+
+/* ---------- da comprare ---------- */
+function vistaComprare() {
+  const r = daComprare();
+  return `<h2>Da comprare</h2><p class="muted" style="margin:4px 0 0">Materiali finiti, oppure arrivati alla scorta minima.</p>
+    <ul class="lista">${r.map(a => `<li><button type="button" class="scatola" onclick="vai('scatole','${a.scatola}')"><span class="cod">${a.scatola}</span>
+      <span><b>${esc(a.nome)}</b><span class="small">Restano ${esc(L.descrivi(a))}${a.soglia != null ? ' · scorta minima ' + n(a.soglia) : ''}</span></span>${L.stato(a) === 'finito' ? '<span class="segno finito">Finito</span>' : ''}</button></li>`).join('') || '<li class="vuoto">Niente da comprare.</li>'}</ul>
+    ${r.length ? '<div class="azioni"><button type="button" class="btn prim" onclick="copiaLista()">Copia l\'elenco</button></div>' : ''}`;
+}
+function copiaLista() {
+  const t = 'Da comprare per la sede:\n' + daComprare().map(a => '- ' + a.nome + ' (restano ' + L.descrivi(a) + ', scatola ' + a.scatola + ')').join('\n');
+  navigator.clipboard.writeText(t).then(() => toast('Elenco copiato'), () => toast('Copia non riuscita: il browser la blocca.'));
+}
+
+/* ---------- movimenti ---------- */
+function vistaMovimenti() {
+  const nomi = [...new Set(S.d.movimenti.map(m => m.nome))].sort((a, b) => a.localeCompare(b, 'it'));
+  const r = S.d.movimenti.filter(m => (!S.fScatola || m.scatola === S.fScatola) && (!S.fMat || m.nome === S.fMat));
+  const annullate = new Set(S.d.movimenti.filter(m => m.tipo === L.TIPI.annullo).map(m => m.op)), visti = new Set();
+  return `<div class="filtri"><select aria-label="Scatola" onchange="S.fScatola=this.value;disegna()"><option value="">Tutte le scatole</option>${S.d.scatole.map(s => `<option value="${s.codice}"${S.fScatola === s.codice ? ' selected' : ''}>${s.codice} · ${esc(s.nome)}</option>`).join('')}</select>
+    <select aria-label="Materiale" onchange="S.fMat=this.value;disegna()"><option value="">Tutti i materiali</option>${nomi.map(x => `<option${S.fMat === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+    <ul class="lista">${r.map(m => {
+      const primo = !visti.has(m.op); visti.add(m.op);
+      const fatto = annullate.has(L.opAnnullo(m.op)), si = primo && !fatto && L.annullabile(m.op);
+      return `<li class="mov"><div><b style="color:var(--ink)">${esc(m.nome)}</b> <span class="small">${esc(m.tipo)}${fatto ? ', annullato' : ''}</span></div>
+        <div class="n">${m.variazione > 0 ? '+' : m.variazione < 0 ? '−' : ''}${n(Math.abs(m.variazione))}</div>
+        <div class="small muted">${esc(m.quando)} · ${esc(nomeDa(m.chi))} · ${esc(m.scatola)} · da ${n(m.prima)} a ${n(m.dopo)}${m.nota ? '<br>' + esc(m.nota) : ''}</div>
+        <div>${si ? `<button type="button" class="btn link" onclick="chiediAnnulla('${esc(m.op)}')">Annulla</button>` : ''}</div></li>`;
+    }).join('') || '<li class="vuoto">Nessun movimento.</li>'}</ul>
+    ${S.d.totaleMovimenti > S.d.movimenti.length ? `<p class="small muted">Qui vedi gli ultimi ${S.d.movimenti.length} movimenti su ${S.d.totaleMovimenti}. Gli altri sono nella scheda «Movimenti» del foglio.</p>` : ''}`;
+}
+function chiediAnnulla(op) {
+  const m = S.d.movimenti.filter(x => x.op === op);
+  finestra(`<h3>Annullare questa registrazione?</h3><p>Le quantità tornano indietro per: ${m.map(x => esc(x.nome)).join(', ')}. La registrazione resta nella storia.</p>`, 'Annulla la registrazione', async () => { const e = await scrivi('annulla', op); if (e) throw e; toast('Registrazione annullata'); }, 'Chiudi');
+}
+
+/* ---------- etichette ---------- */
+function vistaEtichette() {
+  return `<div class="nostampa"><div class="testa"><h2>Etichette QR</h2><button type="button" class="btn prim" onclick="print()" ${S.d.scatole.length ? '' : 'disabled'}>Stampa</button></div>
+    <p class="muted" style="margin:4px 0 0">Una per scatola. Se cambi nome o posizione, il QR resta valido.</p></div>
+    <div class="etichette">${S.d.scatole.map(s => `<div class="et">${ClassLabQR.svg(INDIRIZZO + s.codice)}<div><div class="c">${s.codice}</div><div class="nome">${esc(s.nome)}</div><div class="pos">${esc(s.posizione)}</div></div></div>`).join('')}</div>`;
+}
+
+/* ---------- finestre ---------- */
+function finestra(html, si, fai, no) {
+  $('fin').innerHTML = html + `<p class="err hidden" id="finErr" role="alert"></p><div class="azioni">${no ? `<button type="button" class="btn" id="finNo">${no}</button>` : ''}<button type="button" class="btn prim" id="finSi">${si}</button></div>`;
+  if (no) $('finNo').onclick = () => $('fin').close();
+  $('finSi').onclick = async () => {
+    $('finSi').disabled = true;
+    try { if (fai) await fai(); $('fin').close(); if (fai) ridisegna(); }
+    catch (e) { if (e.auth) { $('fin').close(); return; } $('finErr').textContent = rete(e) ? 'Connessione interrotta. Chiudi, ricarica la pagina e controlla prima di ripetere.' : e.message; $('finErr').classList.remove('hidden'); $('finSi').disabled = false; }
+  };
+  if (!$('fin').open) $('fin').showModal();
+}
+function avviso(t, m) { finestra(`<h3>${esc(t)}</h3><p>${esc(m)}</p>`, 'Ok'); }
+const campo = (id, t, v, extra) => `<label class="campo" for="${id}">${t}</label><input type="text" id="${id}" value="${esc(v)}" autocomplete="off" ${extra || ''}>`;
+function modScatola(codice) {
+  const s = scatola(codice) || { nome: '', posizione: '' };
+  finestra(`<h3>${codice ? 'Modifica ' + codice : 'Nuova scatola'}</h3>${campo('sNome', 'Nome', s.nome, 'maxlength="60"')}${campo('sPos', 'Posizione', s.posizione, 'maxlength="80"')}`, 'Salva', async () => {
+    const x = { codice, nome: $('sNome').value, posizione: $('sPos').value }; L.scatola(S.d.scatole, x);
+    const e = await scrivi('salvaScatola', x); if (e) throw e; toast('Scatola salvata');
+  }, 'Chiudi');
+}
+function modArticolo(id) {
+  const a = S.d.articoli.find(x => x.id === id) || { nome: '', unita: 'pezzi', pezzi: null, soglia: null, scatola: S.scatola };
+  finestra(`<h3>${id ? 'Modifica il materiale' : 'Nuovo materiale'}</h3>${campo('aNome', 'Nome', a.nome, 'maxlength="80"')}${campo('aUni', 'Unità con cui si conta (pezzi, confezioni, rotoli…)', a.unita, 'maxlength="20"')}${campo('aPez', 'Pezzi in ogni confezione (se serve)', a.pezzi == null ? '' : n(a.pezzi), 'inputmode="decimal"')}
+    ${id ? '' : campo('aQ', 'Quantità presente ora', '', 'inputmode="decimal"')}${campo('aSog', 'Scorta minima: a questa quantità va in «Da comprare»', a.soglia == null ? '' : n(a.soglia), 'inputmode="decimal"')}
+    <label class="campo" for="aSc">Scatola</label><select id="aSc">${S.d.scatole.map(s => `<option value="${s.codice}"${s.codice === a.scatola ? ' selected' : ''}>${s.codice} · ${esc(s.nome)}</option>`).join('')}</select>`, 'Salva', async () => {
+    const x = { id, nome: $('aNome').value, unita: $('aUni').value, pezzi: $('aPez').value, soglia: $('aSog').value, scatola: $('aSc').value, quantita: id ? '' : $('aQ').value };
+    L.articolo(S.d.articoli, S.d.scatole, x);
+    const e = await scrivi('salvaArticolo', x); if (e) throw e;
+    delete S.q[id]; toast('Materiale salvato');
+  }, 'Chiudi');
+}
+
+/* ---------- avvio ---------- */
+if (DEMO) {
+  $('demoBar').classList.remove('hidden'); $('who').innerHTML = '<span>utente.prova@classlab.it</span>'; carica();
+} else if (!API) {
+  $('negatoMsg').textContent = "L'inventario non è ancora collegato al foglio."; mostra('negato');
+} else {
+  if (S.scatola) $('loginTesto').innerHTML = 'Accedi con il tuo account <b>@classlab.it</b> per aprire la scatola <b>' + esc(S.scatola) + '</b>.';
+  TeamAuth.avvia({ api: API,
+    onLogin: m => { mostra('login'); $('loginErr').textContent = m || ''; },
+    onAccesso: p => { $('who').innerHTML = '<span>' + esc(p.email) + '</span><button type="button" onclick="TeamAuth.esci()">Esci</button>'; carica(); },
+    onBusy: b => $('carica').classList.toggle('hidden', !b) });
+}
+</script>
+</body>
+</html>
