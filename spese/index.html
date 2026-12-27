@@ -94,6 +94,17 @@
   .griglia .tre{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 130px;gap:10px}
   .griglia .sotto{grid-column:1/-1;font-size:13px;color:var(--muted);margin:-2px 0 0}
   .griglia .larga:empty{display:none}
+  /* tratta in auto (tratta.js) */
+  .mappa{height:280px;border:1px solid var(--line);border-radius:10px;background:var(--info-bg);position:relative;z-index:0;overflow:hidden}
+  .punto{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;color:#fff;background:var(--blu);font-size:11px}
+  .punto.B{background:var(--bad)}
+  .mappa .punto{width:26px;height:26px;font-size:14px;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4)}
+  .luogo{position:relative}
+  .sugg{position:absolute;left:0;right:0;top:100%;z-index:3;background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.18);max-height:260px;overflow-y:auto}
+  .sugg button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 11px;font-size:13.5px;color:var(--ink);cursor:pointer}
+  .sugg button:hover,.sugg button:focus{background:var(--cielo)}
+  .sugg p{margin:0;padding:9px 11px;font-size:13px;color:var(--muted)}
+  @media (max-width:620px){.griglia .due:has(.luogo){grid-template-columns:1fr}}
   input[readonly]{background:var(--info-bg)}
   input[type=number]{padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
   .cond summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--blu)}
@@ -203,7 +214,8 @@
 <script src="../turni/config.js"></script>
 <script src="config.js?v=1"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="logica.js?v=3"></script>
+<script src="logica.js?v=4"></script>
+<script src="tratta.js?v=1"></script>
 <script src="demo.js?v=3"></script>
 <script>
 /* =====================================================================
@@ -296,6 +308,7 @@ function disegna() {
   else if (S.tab === 'log') m.innerHTML = vistaLog();
   else m.innerHTML = testa + vistaGestione();
   if (S.tab === 'nuova') aggiornaRiepilogo();
+  Tratta.aggiorna(S.tab === 'nuova' ? S.voci : []);
 }
 
 /* ---------- conto facoltativo ---------- */
@@ -373,11 +386,7 @@ function vistaVoce(v, i) {
         <option value="">Scegli…</option>${gruppi.map(g => `<optgroup label="${esc(g)}">${opzioni(L.TIPI.filter(x => x.gruppo === g).map(x => x.nome), v.categoria)}</optgroup>`).join('')}</select></div>
       <div><label class="campo" for="imp-${id}">Importo (€)</label><input type="text" id="imp-${id}" class="imp" inputmode="decimal" placeholder="0,00" value="${esc(v.importo)}" ${km ? 'readonly title="Lo calcola il gestionale"' : ''} oninput="campo('${id}','importo',this.value)"></div>
       ${t && t.nota ? `<p class="sotto">${esc(t.nota)}</p>` : ''}
-      ${km ? `<div class="tre">
-        <div><label class="campo" for="p-${id}">Partenza</label><input type="text" id="p-${id}" value="${esc(v.partenza)}" placeholder="Es. Trieste, Strada di Guardiella 24" oninput="campo('${id}','partenza',this.value)"></div>
-        <div><label class="campo" for="a-${id}">Arrivo</label><input type="text" id="a-${id}" value="${esc(v.arrivo)}" placeholder="Es. Muggia, scuola" oninput="campo('${id}','arrivo',this.value)"></div>
-        <div><label class="campo" for="q-${id}">Km totali</label><input type="text" id="q-${id}" class="imp" inputmode="decimal" value="${esc(v.quantita)}" oninput="campo('${id}','quantita',this.value)"></div></div>
-        <p class="sotto">Scrivi i chilometri di andata e ritorno. Rimborso: ${L.euro(L.EURO_KM)} al km.</p>` : ''}
+      ${km ? Tratta.html(v) : ''}
       ${q && !km ? `<div class="due"><div><label class="campo" for="q-${id}">${q === 'pasti' ? 'Numero di pasti a persona' : 'Numero di notti'}</label>
           <input type="number" id="q-${id}" min="1" step="1" value="${esc(v.quantita)}" oninput="campo('${id}','quantita',this.value)"></div>
           <div class="small muted" style="align-self:end;padding-bottom:10px" id="lim-${id}"></div></div>
@@ -454,7 +463,7 @@ function richiesta() {
   return {
     per: S.per, ritardo: S.ritardo, dipendente: S.dip,
     voci: S.voci.map(perLogica).map(v => ({ data: v.data, attivita: v.attivita, categoria: v.categoria, motivo: v.motivo, importo: L.isKm(v) ? L.importoVoce(v) : v.importo,
-      quantita: v.quantita, partenza: v.partenza, arrivo: v.arrivo, condivisa: v.condivisa, autDa: v.autDa, autIl: v.autIl, scontrino: v.scontrino,
+      quantita: v.quantita, kmMappa: v.kmMappa || '', partenza: v.partenza, arrivo: v.arrivo, condivisa: v.condivisa, autDa: v.autDa, autIl: v.autIl, scontrino: v.scontrino,
       file: v.file ? { nome: v.file.nome, tipo: v.file.tipo, base64: v.file.base64 } : null })),
     dichiarazioni: S.dich,
     // conto inviato solo se l'IBAN è stato scritto (l'intestatario è già precompilato col nome)
