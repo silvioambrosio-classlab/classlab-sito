@@ -88,7 +88,7 @@
 
   .mov{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 14px}
   .mov .n{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
-  .filtri{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .filtri{display:grid;grid-template-columns:1fr 1fr;gap:10px} .filtri select:first-child{grid-column:1/-1}
 
   .etichette{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
   .et{background:#fff;border:1px solid #8a97a8;border-radius:8px;padding:10px;display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;color:#000;break-inside:avoid}
@@ -146,9 +146,9 @@
 <script src="../turni/config.js"></script>
 <script src="config.js?v=1"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="logica.js?v=1"></script>
+<script src="logica.js?v=2"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=1"></script>
+<script src="demo.js?v=2"></script>
 <script>
 /* =====================================================================
    CLASSLAB · INVENTARIO DELLA SEDE
@@ -164,7 +164,7 @@ const L = InvLogica, PAR = new URLSearchParams(location.search), DEMO = PAR.has(
 const API = (window.INVENTARIO_CONFIG || {}).API_URL;
 const INDIRIZZO = 'https://www.classlab.it/inventario/?s='; // scritto nei QR: non cambiarlo dopo la stampa
 const call = (fn, ...a) => DEMO ? InventarioDemo[fn](...a) : TeamAuth.chiama(fn, ...a);
-const S = { d: null, vista: 'scatole', scatola: (PAR.get('s') || '').toUpperCase(), tipo: 'prelievo', q: {}, nota: '', op: '', sospesa: false, occupato: false, cerca: '', fScatola: '', fMat: '' };
+const S = { d: null, vista: 'scatole', scatola: (PAR.get('s') || '').toUpperCase(), tipo: 'prelievo', q: {}, nota: '', op: '', sospesa: false, occupato: false, cerca: '', fChi: '', fScatola: '', fMat: '' };
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -208,11 +208,12 @@ function azzera() { S.modifica = false; S.q = {}; S.nota = ''; S.op = ''; S.sosp
 
 /* ---------- disegno ---------- */
 function disegna() {
+  if (S.vista === 'etichette' && !S.d.gestore) S.vista = 'scatole'; // le etichette sono solo per i gestori (CONFIG.GESTORI nello script)
   const c = daComprare().length;
-  $('tabs').innerHTML = [['scatole', 'Scatole'], ['comprare', 'Da comprare' + (c ? ' (' + c + ')' : '')], ['movimenti', 'Movimenti'], ['etichette', 'Etichette']]
+  $('tabs').innerHTML = [['scatole', 'Scatole'], ['comprare', 'Da comprare' + (c ? ' (' + c + ')' : '')], ['log', 'Log'], ...(S.d.gestore ? [['etichette', 'Etichette']] : [])]
     .map(([k, t]) => `<button type="button" onclick="vai('${k}')"${S.vista === k ? ' aria-current="page"' : ''}>${t}</button>`).join('');
   const avvisi = S.d.avvisi.length ? `<div class="avviso nostampa"><b>Righe del foglio da correggere</b><ul>${S.d.avvisi.map(a => '<li>' + esc(a) + '</li>').join('')}</ul></div>` : '';
-  $('main').innerHTML = avvisi + (S.scatola ? vistaScatola() : { scatole: vistaScatole, comprare: vistaComprare, movimenti: vistaMovimenti, etichette: vistaEtichette }[S.vista]());
+  $('main').innerHTML = avvisi + (S.scatola ? vistaScatola() : { scatole: vistaScatole, comprare: vistaComprare, log: vistaLog, etichette: vistaEtichette }[S.vista]());
 }
 
 /* ---------- elenco delle scatole e ricerca ---------- */
@@ -287,7 +288,7 @@ async function registra() {
   if (!S.sospesa) try { L.registra(S.d.articoli, r); } catch (e) { avviso('Controlla le quantità', e.message); return; }
   $('btnReg').disabled = true; $('btnReg').textContent = 'Salvataggio…';
   const e = await scrivi('registra', r);
-  if (!e) { azzera(); disegna(); toast('Registrato. Per correggere, apri «Movimenti» e premi «Annulla».'); return; }
+  if (!e) { azzera(); disegna(); toast('Registrato. Per correggere, apri «Log» e premi «Annulla».'); return; }
   if (e.auth) return; // compare l'accesso: le quantità scritte restano
   S.sospesa = rete(e);
   if (!S.sospesa) { S.op = ''; avviso('Registrazione non salvata', e.message); await scrivi('avvio'); }
@@ -307,22 +308,29 @@ function copiaLista() {
   navigator.clipboard.writeText(t).then(() => toast('Elenco copiato'), () => toast('Copia non riuscita: il browser la blocca.'));
 }
 
-/* ---------- movimenti ---------- */
-function vistaMovimenti() {
-  const nomi = [...new Set(S.d.movimenti.map(m => m.nome))].sort((a, b) => a.localeCompare(b, 'it'));
-  const r = S.d.movimenti.filter(m => (!S.fScatola || m.scatola === S.fScatola) && (!S.fMat || m.nome === S.fMat));
-  const annullate = new Set(S.d.movimenti.filter(m => m.tipo === L.TIPI.annullo).map(m => m.op)), visti = new Set();
-  return `<div class="filtri"><select aria-label="Scatola" onchange="S.fScatola=this.value;disegna()"><option value="">Tutte le scatole</option>${S.d.scatole.map(s => `<option value="${s.codice}"${S.fScatola === s.codice ? ' selected' : ''}>${s.codice} · ${esc(s.nome)}</option>`).join('')}</select>
-    <select aria-label="Materiale" onchange="S.fMat=this.value;disegna()"><option value="">Tutti i materiali</option>${nomi.map(x => `<option${S.fMat === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+/* ---------- log: quantità (scheda "Movimenti") e modifiche a scatole e materiali (scheda "Log") ---------- */
+function vistaLog() {
+  const D = S.d, log = D.log || [], ordina = x => [...x].sort((a, b) => a.localeCompare(b, 'it'));
+  const tutte = [...D.movimenti, ...log].sort((a, b) => (b.t || 0) - (a.t || 0));
+  const persone = ordina(new Set(tutte.map(m => m.chi))), nomi = ordina(new Set([...D.movimenti, ...log.filter(m => /^A/.test(m.codice))].map(m => m.nome)));
+  const r = tutte.filter(m => (!S.fChi || m.chi === S.fChi) && (!S.fMat || m.nome === S.fMat) && (!S.fScatola || m.scatola === S.fScatola || (m.campo === 'Scatola' && m.prima === S.fScatola)));
+  const annullate = new Set(D.movimenti.filter(m => m.tipo === L.TIPI.annullo).map(m => m.op)), visti = new Set();
+  const menu = (campo, etichetta, tutti, voci) => `<select aria-label="${etichetta}" onchange="S.${campo}=this.value;disegna()"><option value="">${tutti}</option>${voci.map(([v, t]) => `<option value="${esc(v)}"${S[campo] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const parziale = D.totaleMovimenti > D.movimenti.length || D.totaleLog > log.length;
+  return `<div class="filtri">${menu('fChi', 'Persona', 'Tutte le persone', persone.map(x => [x, nomeDa(x)]))}${menu('fScatola', 'Scatola', 'Tutte le scatole', D.scatole.map(s => [s.codice, s.codice + ' · ' + s.nome]))}${menu('fMat', 'Materiale', 'Tutti i materiali', nomi.map(x => [x, x]))}</div>
     <ul class="lista">${r.map(m => {
+      const chi = `${esc(m.quando)} · <b>${esc(nomeDa(m.chi))}</b> · ${esc(m.scatola)}`;
+      if (m.azione) return `<li class="mov"><div style="grid-column:1/-1"><b style="color:var(--ink)">${esc(m.nome)}</b> <span class="small">${esc(m.azione)}</span></div>
+        <div class="small" style="grid-column:1/-1">${m.campo ? esc(m.campo) + ': da ' + (m.prima ? '«' + esc(m.prima) + '»' : 'vuoto') + ' a ' + (m.dopo ? '«' + esc(m.dopo) + '»' : 'vuoto') : esc(m.dopo)}</div>
+        <div class="small muted" style="grid-column:1/-1">${chi}</div></li>`;
       const primo = !visti.has(m.op); visti.add(m.op);
-      const fatto = annullate.has(L.opAnnullo(m.op)), si = primo && !fatto && L.annullabile(m.op);
+      const fatto = annullate.has(L.opAnnullo(m.op)), si = primo && !fatto && m.tipo !== L.TIPI.annullo && L.annullabile(m.op);
       return `<li class="mov"><div><b style="color:var(--ink)">${esc(m.nome)}</b> <span class="small">${esc(m.tipo)}${fatto ? ', annullato' : ''}</span></div>
         <div class="n">${m.variazione > 0 ? '+' : m.variazione < 0 ? '−' : ''}${n(Math.abs(m.variazione))}</div>
-        <div class="small muted">${esc(m.quando)} · ${esc(nomeDa(m.chi))} · ${esc(m.scatola)} · da ${n(m.prima)} a ${n(m.dopo)}${m.nota ? '<br>' + esc(m.nota) : ''}</div>
+        <div class="small muted">${chi} · da ${n(m.prima)} a ${n(m.dopo)}${m.nota ? '<br>' + esc(m.nota) : ''}</div>
         <div>${si ? `<button type="button" class="btn link" onclick="chiediAnnulla('${esc(m.op)}')">Annulla</button>` : ''}</div></li>`;
-    }).join('') || '<li class="vuoto">Nessun movimento.</li>'}</ul>
-    ${S.d.totaleMovimenti > S.d.movimenti.length ? `<p class="small muted">Qui vedi gli ultimi ${S.d.movimenti.length} movimenti su ${S.d.totaleMovimenti}. Gli altri sono nella scheda «Movimenti» del foglio.</p>` : ''}`;
+    }).join('') || '<li class="vuoto">Nessuna modifica.</li>'}</ul>
+    ${parziale ? '<p class="small muted">Qui vedi le modifiche più recenti. L\'elenco completo è nelle schede «Movimenti» e «Log» del foglio.</p>' : ''}`;
 }
 function chiediAnnulla(op) {
   const m = S.d.movimenti.filter(x => x.op === op);

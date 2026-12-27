@@ -115,5 +115,23 @@ var InvLogica = (function () {
       nome: nome, unita: campo(a.unita, 20, "l'unità", false) || 'pezzi', quantita: q, soglia: soglia, pezzi: pezzi };
   }
 
-  return { TIPI: TIPI, numero: numero, testo: testo, descrivi: descrivi, annullabile: annullabile, stato: stato, registra: registra, annulla: annulla, opAnnullo: opAnnullo, scatola: scatola, articolo: articolo };
+  var CAMPI = {
+    scatola: [['nome', 'Nome'], ['posizione', 'Posizione']],
+    articolo: [['nome', 'Nome'], ['scatola', 'Scatola'], ['unita', 'Unità'], ['pezzi', 'Pezzi per confezione'], ['soglia', 'Scorta minima']]
+  };
+  /** Righe del log per una scatola o un materiale salvato: una per ogni campo cambiato, una sola se è nuovo, nessuna se è uguale. */
+  function modifiche(cosa, vecchio, nuovo) {
+    var valore = function (x) { return x == null ? '' : typeof x === 'number' ? testo(x) : String(x); };
+    var riga = function (azione, campo, prima, dopo) {
+      return { azione: azione, scatola: cosa === 'scatola' ? nuovo.codice : nuovo.scatola, codice: nuovo.codice || nuovo.id, nome: nuovo.nome, campo: campo, prima: prima, dopo: dopo };
+    };
+    if (!vecchio) {
+      return [riga(cosa === 'scatola' ? 'Scatola creata' : 'Materiale creato', '', '',
+        CAMPI[cosa].filter(function (c) { return valore(nuovo[c[0]]); }).map(function (c) { return c[1] + ': ' + valore(nuovo[c[0]]); }).join(' · '))];
+    }
+    return CAMPI[cosa].filter(function (c) { return valore(vecchio[c[0]]) !== valore(nuovo[c[0]]); })
+      .map(function (c) { return riga(cosa === 'scatola' ? 'Scatola modificata' : 'Materiale modificato', c[1], valore(vecchio[c[0]]), valore(nuovo[c[0]])); });
+  }
+
+  return { TIPI: TIPI, modifiche: modifiche, numero: numero, testo: testo, descrivi: descrivi, annullabile: annullabile, stato: stato, registra: registra, annulla: annulla, opAnnullo: opAnnullo, scatola: scatola, articolo: articolo };
 })();

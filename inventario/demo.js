@@ -18,7 +18,7 @@ window.InventarioDemo = (function () {
     ['A0009', 'S02', 'Tamponi', 'pezzi', 0, 40], ['A0010', 'S03', 'Guanti taglia M', 'scatole', 4, 2],
     ['A0011', 'S03', 'Guanti taglia S', 'scatole', 3, 2], ['A0012', 'S03', 'Carta assorbente', 'rotoli', 6, null]
   ].map(function (a) { return { id: a[0], scatola: a[1], nome: a[2], unita: a[3], quantita: a[4], soglia: a[5], pezzi: null }; });
-  var movimenti = [];
+  var movimenti = [], log = [];
   var locali = window.INVENTARIO_LOCALE; // solo anteprima sul PC: dati veri messi da server.js, mai pubblicati
 
   function adesso(meno) {
@@ -26,18 +26,19 @@ window.InventarioDemo = (function () {
     return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
   }
   function aggiungi(op, righe, nota, chi, meno) {
-    righe.forEach(function (m) { movimenti.unshift(Object.assign({ op: op, quando: adesso(meno), chi: chi || IO, nota: nota || '' }, m)); });
+    righe.forEach(function (m) { movimenti.unshift(Object.assign({ op: op, t: Date.now() - (meno || 0) * 36e5, quando: adesso(meno), chi: chi || IO, nota: nota || '' }, m)); });
   }
-  if (locali) { scatole = locali.scatole; articoli = locali.articoli; movimenti = locali.movimenti; }
+  if (locali) { scatole = locali.scatole; articoli = locali.articoli; movimenti = locali.movimenti; log = locali.log || []; }
   else {
   aggiungi('prova-vecchia-1', [{ id: 'A0009', scatola: 'S02', nome: 'Tamponi', tipo: 'Prelievo', variazione: -21, prima: 21, dopo: 0 }], 'Uscita Epiteliali', 'collega.prova@classlab.it', 50);
   aggiungi('prova-vecchia-2', [{ id: 'A0010', scatola: 'S03', nome: 'Guanti taglia M', tipo: 'Carico', variazione: 3, prima: 1, dopo: 4 }], '', 'collega.prova@classlab.it', 26);
   }
 
+  function annota(righe) { righe.forEach(function (m) { log.unshift(Object.assign({ t: Date.now(), quando: adesso(), chi: IO }, m)); }); }
   function risposta(f) {
     return new Promise(function (ok, ko) { setTimeout(function () { try { ok(JSON.parse(JSON.stringify(f()))); } catch (e) { ko(e); } }, 200); });
   }
-  function tutto() { return { scatole: scatole, articoli: articoli, movimenti: movimenti, totaleMovimenti: movimenti.length, utente: IO, urlFoglio: '', avvisi: [] }; }
+  function tutto() { return { scatole: scatole, articoli: articoli, movimenti: movimenti, totaleMovimenti: movimenti.length, log: log, totaleLog: log.length, utente: IO, gestore: true, urlFoglio: '', avvisi: [] }; }
   function scrivi(op, righe, nota) {
     righe.forEach(function (m) { articoli.filter(function (a) { return a.id === m.id; })[0].quantita = m.dopo; });
     aggiungi(op, righe, nota);
@@ -48,9 +49,11 @@ window.InventarioDemo = (function () {
     annulla: function (op) { return risposta(function () { scrivi(L.opAnnullo(op), L.annulla(articoli, movimenti, op), ''); return tutto(); }); },
     salvaScatola: function (s) { return risposta(function () {
       var n = L.scatola(scatole, s), v = scatole.filter(function (x) { return x.codice === n.codice; })[0];
+      annota(L.modifiche('scatola', v, n));
       if (v) Object.assign(v, n); else scatole.push(n); return tutto(); }); },
     salvaArticolo: function (a) { return risposta(function () {
       var n = L.articolo(articoli, scatole, a), v = articoli.filter(function (x) { return x.id === n.id; })[0];
+      annota(L.modifiche('articolo', v, n));
       if (v) Object.assign(v, n); else { articoli.push(n); aggiungi('nuovo-' + n.id, [{ id: n.id, scatola: n.scatola, nome: n.nome, tipo: 'Conta', variazione: n.quantita, prima: 0, dopo: n.quantita }], 'Nuovo materiale'); }
       return tutto(); }); }
   };
