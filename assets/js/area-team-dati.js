@@ -77,6 +77,15 @@ window.AREA_TEAM = [
     livelli: [1]
   },
   {
+    titolo: "Inventario della sede",
+    descrizione: "Scatole dei materiali di consumo: quanto c'è, chi ha preso cosa, cosa comprare.",
+    link: "/inventario/",
+    icona: "cartella",
+    nuovaScheda: false,
+    // solo gestori (il controllo vero lo fa lo script "ClassLab - Inventario", CONFIG.PERSONE)
+    livelli: [1]
+  },
+  {
     titolo: "Permessi del team",
     descrizione: "Chi vede cosa: cambia il livello di accesso di ogni persona.",
     link: "/permessi/",
