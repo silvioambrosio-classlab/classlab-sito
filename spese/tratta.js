@@ -4,6 +4,7 @@
    Categoria «Auto o moto propria»: la persona sceglie partenza e arrivo
    (elenco dei luoghi, ricerca di un indirizzo o clic sulla mappa) e la
    pagina calcola i chilometri di andata e ritorno su strada.
+   Si possono aggiungere tappe intermedie e luoghi presi dalla mappa.
    Se un servizio non risponde, i chilometri si scrivono a mano.
 
    Servizi esterni gratuiti, senza chiave (uso moderato, max 1 richiesta/s):
@@ -13,7 +14,7 @@
    Ricevono solo gli indirizzi e i punti cercati, mai nome o email.
    L'attribuzione sotto la mappa è obbligatoria: non toglierla.
 
-   Usa le funzioni della pagina: voce, campo, esc.
+   Usa le funzioni della pagina: voce, campo, esc, toast.
    ATTENZIONE: nella pagina «L» è SpeseLogica. Leaflet qui è window.leaflet.
    ===================================================================== */
 window.Tratta = (function () {
@@ -46,6 +47,7 @@ window.Tratta = (function () {
   var LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet';
   var ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · percorso: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">OSRM/FOSSGIS</a> · indirizzi: <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">correggi la mappa</a>';
   var CAMPI = { partenza: { p: 'pA', lettera: 'A', nome: 'Partenza', id: 'p-' }, arrivo: { p: 'pB', lettera: 'B', nome: 'Arrivo', id: 'a-' } };
+  var MAX_TAPPE = 5, MIEI = 'classlab_spese_luoghi';
   var mappe = {}, caricamento = null, attesa = 0, ultime = [];
 
   function $(id) { return document.getElementById(id); }
@@ -83,18 +85,60 @@ window.Tratta = (function () {
     return caricamento;
   }
 
+  /* ---------- punti: partenza, tappe, arrivo ----------
+     v.tappe = [{k, testo, p}] in ordine; v.viaRitorno: le tappe valgono anche al ritorno. */
+  function tappe(v) { return v.tappe || (v.tappe = []); }
+  function tappa(v, k) { return tappe(v).find(function (t) { return t.k === k; }); }
+  function chiavi(v) { return ['partenza'].concat(tappe(v).map(function (t) { return t.k; }), 'arrivo'); }
+  function dati(v, k) {
+    if (CAMPI[k]) return CAMPI[k];
+    var n = String(tappe(v).indexOf(tappa(v, k)) + 1);
+    return { lettera: n, classe: 'T', nome: 'Tappa ' + n, id: k + '-' };
+  }
+  function testoDi(v, k) { return CAMPI[k] ? v[k] : tappa(v, k).testo; }
+  function scriviTesto(v, k, t) { if (CAMPI[k]) campo(v.id, k, t); else if (tappa(v, k)) tappa(v, k).testo = t; }
+  function puntoDi(v, k) { return CAMPI[k] ? v[CAMPI[k].p] : (tappa(v, k) || {}).p; }
+  function mettiPunto(v, k, p) { if (CAMPI[k]) v[CAMPI[k].p] = p; else tappa(v, k).p = p; }
+  function piene(v) { return tappe(v).filter(function (t) { return t.testo.trim(); }); }
+  /** Testo dell'arrivo da inviare: «Muggia (tappe: …; …)». Lo script accetta 200 caratteri: se serve accorcia i nomi. */
+  function arrivo(v) {
+    var tt = piene(v).map(function (t) { return t.testo.trim(); }), a = String(v.arrivo || '').trim(), n = 200, s;
+    if (!a || !tt.length) return a;
+    function corto(x) { return x.length > n ? x.slice(0, n - 1).trim() + '…' : x; }
+    do { s = corto(a) + ' (tappe: ' + tt.map(corto).join('; ') + (v.viaRitorno ? '; anche al ritorno' : '') + ')'; n -= 2; } while (s.length > 200);
+    return s;
+  }
+
+  /* ---------- elenco personale (solo su questo dispositivo) ---------- */
+  function miei() { try { return JSON.parse(localStorage.getItem(MIEI)) || []; } catch (e) { return []; } }
+  function salvaMiei(l) { try { localStorage.setItem(MIEI, JSON.stringify(l)); return true; } catch (e) { return false; } }
+  function luoghi() { return miei().map(function (l) { return { testo: l.testo, lat: l.lat, lon: l.lon, mio: true }; }).concat(LUOGHI); }
+  function dimentica(id, k, i) {
+    var l = ultime[i]; if (!l) return;
+    salvaMiei(miei().filter(function (x) { return x.testo !== l.testo; }));
+    toast('Tolto dal tuo elenco'); $(dati(voce(id), k).id + id).focus(); proponi(id, k);
+  }
+
   /* ---------- modulo ---------- */
   function casella(v, k) {
-    var c = CAMPI[k], id = c.id + v.id;
-    return '<div class="luogo" onfocusout="Tratta.esci(event,this)"><label class="campo" for="' + id + '"><b class="punto ' + c.lettera + '">' + c.lettera + '</b> ' + c.nome + '</label>' +
-      '<input type="text" id="' + id + '" value="' + esc(v[k]) + '" placeholder="Scegli una scuola o scrivi un indirizzo" autocomplete="off" maxlength="200" ' +
-      'onfocus="Tratta.proponi(\'' + v.id + '\',\'' + k + '\')" oninput="Tratta.scrivi(\'' + v.id + '\',\'' + k + '\',this.value)" onkeydown="Tratta.tasto(event,\'' + v.id + '\',\'' + k + '\')">' +
+    var c = dati(v, k), id = c.id + v.id, arg = '\'' + v.id + '\',\'' + k + '\'';
+    return '<div class="luogo" onfocusout="Tratta.esci(event,this)"><label class="campo" for="' + id + '"><b class="punto ' + (c.classe || c.lettera) + '">' + c.lettera + '</b> ' + c.nome + '</label>' +
+      (CAMPI[k] ? '' : '<button type="button" class="btn ghost small togli" aria-label="Togli la tappa ' + c.lettera + '" onclick="Tratta.togliTappa(' + arg + ')">Togli</button>') +
+      '<input type="text" id="' + id + '" value="' + esc(testoDi(v, k)) + '" placeholder="Scegli una scuola o scrivi un indirizzo" autocomplete="off" maxlength="200" ' +
+      'onfocus="Tratta.proponi(' + arg + ')" oninput="Tratta.scrivi(' + arg + ',this.value)" onkeydown="Tratta.tasto(event,' + arg + ')">' +
       '<div class="sugg" id="s-' + id + '"></div></div>';
   }
+  function caselle(v) {
+    var n = tappe(v).length;
+    return '<div class="due">' + chiavi(v).map(function (k) { return casella(v, k); }).join('') + '</div>' +
+      '<div class="tappe">' + (n < MAX_TAPPE ? '<button type="button" class="btn small" onclick="Tratta.nuovaTappa(\'' + v.id + '\')">+ Aggiungi una tappa</button>' : '<span class="small muted">Massimo ' + MAX_TAPPE + ' tappe.</span>') +
+      (n ? '<label class="small"><input type="checkbox"' + (v.viaRitorno ? ' checked' : '') + ' onchange="Tratta.ritorno(\'' + v.id + '\',this.checked)"> Passo dalle tappe anche al ritorno</label>' : '') + '</div>';
+  }
+  function ridisegna(v) { var e = $('lu-' + v.id); if (e) e.innerHTML = caselle(v); }
   function html(v) {
-    return '<div class="due">' + casella(v, 'partenza') + casella(v, 'arrivo') + '</div>' +
+    return '<div class="larga" id="lu-' + v.id + '">' + caselle(v) + '</div>' +
       '<div class="larga"><div class="mappa" id="map-' + v.id + '"></div>' +
-      '<p class="sotto" style="margin-top:6px">Puoi anche cliccare sulla mappa: prima la partenza, poi l\'arrivo. Trascina A o B per spostarli. Gli indirizzi che cerchi vanno ai servizi di OpenStreetMap, senza il tuo nome.</p></div>' +
+      '<p class="sotto" style="margin-top:6px">Il posto non è nell\'elenco? Clicca sulla mappa: puoi usarlo come partenza, tappa o arrivo e salvarlo nel tuo elenco. Trascina i punti per spostarli. Gli indirizzi che cerchi vanno ai servizi di OpenStreetMap, senza il tuo nome.</p></div>' +
       '<div class="due"><div><label class="campo" for="q-' + v.id + '">Km totali, andata e ritorno</label>' +
       '<input type="text" id="q-' + v.id + '" class="imp" inputmode="decimal" value="' + esc(v.quantita) + '" oninput="Tratta.aMano(\'' + v.id + '\',this.value)"></div>' +
       '<div class="small muted" style="align-self:end;padding-bottom:10px" id="tr-' + v.id + '" role="status">' + esc(v.esito || '') + '</div></div>' +
@@ -105,20 +149,21 @@ window.Tratta = (function () {
 
   /* ---------- suggerimenti ---------- */
   function mostra(v, k, lista, nota) {
-    var box = $('s-' + CAMPI[k].id + v.id); if (!box) return;
+    var box = $('s-' + dati(v, k).id + v.id); if (!box) return;
     ultime = lista;
-    box.innerHTML = lista.map(function (l, i) { return '<button type="button" onclick="Tratta.scegli(\'' + v.id + '\',\'' + k + '\',' + i + ')">' + esc(l.testo) + '</button>'; }).join('') + (nota ? '<p>' + esc(nota) + '</p>' : '');
+    box.innerHTML = lista.map(function (l, i) { var arg = '(\'' + v.id + '\',\'' + k + '\',' + i + ')">';
+      return '<div><button type="button" onclick="Tratta.scegli' + arg + (l.mio ? '★ ' : '') + esc(l.testo) + '</button>' + (l.mio ? '<button type="button" class="via" title="Togli dal tuo elenco" aria-label="Togli dal tuo elenco" onclick="Tratta.dimentica' + arg + '×</button>' : '') + '</div>'; }).join('') + (nota ? '<p>' + esc(nota) + '</p>' : '');
   }
   function chiudiElenchi() { document.querySelectorAll('.sugg').forEach(function (s) { s.innerHTML = ''; }); }
   function locali(q) {
     var parole = semplice(q).split(/\s+/).filter(Boolean);
-    return LUOGHI.filter(function (l) { var t = semplice(l.testo); return parole.every(function (p) { return t.indexOf(p) >= 0; }); });
+    return luoghi().filter(function (l) { var t = semplice(l.testo); return parole.every(function (p) { return t.indexOf(p) >= 0; }); });
   }
-  function proponi(id, k) { chiudiElenchi(); var v = voce(id); if (!v[CAMPI[k].p]) mostra(v, k, locali(v[k])); else mostra(v, k, LUOGHI); }
+  function proponi(id, k) { chiudiElenchi(); var v = voce(id); mostra(v, k, puntoDi(v, k) ? luoghi() : locali(testoDi(v, k))); }
   function scrivi(id, k, testo) {
     var v = voce(id), trovati = locali(testo), n = ++attesa;
-    campo(id, k, testo);
-    if (v[CAMPI[k].p]) { v[CAMPI[k].p] = null; annullaPercorso(v); disegnaPunti(v); } // il testo non corrisponde più al punto
+    scriviTesto(v, k, testo);
+    if (puntoDi(v, k) || !CAMPI[k]) { mettiPunto(v, k, null); annullaPercorso(v); disegnaPunti(v); if (!CAMPI[k]) calcola(v); } // il testo non corrisponde più al punto
     var via = testo.trim().length >= 4;
     mostra(v, k, trovati, via ? 'Cerco gli indirizzi…' : '');
     if (!via) return;
@@ -129,7 +174,7 @@ window.Tratta = (function () {
     }, 1000); // al massimo una richiesta al secondo
   }
   function tasto(e, id, k) {
-    if (e.key === 'Enter') { e.preventDefault(); if (ultime.length && $('s-' + CAMPI[k].id + id).firstChild) scegli(id, k, 0); }
+    if (e.key === 'Enter') { e.preventDefault(); if (ultime.length && $('s-' + dati(voce(id), k).id + id).firstChild) scegli(id, k, 0); }
     if (e.key === 'Escape') chiudiElenchi();
   }
   function esci(e, box) { if (!box.contains(e.relatedTarget)) { attesa++; box.querySelector('.sugg').innerHTML = ''; } }
@@ -137,19 +182,58 @@ window.Tratta = (function () {
 
   /* ---------- punti e percorso ---------- */
   function fissa(v, k, l) {
-    v[CAMPI[k].p] = { lat: l.lat, lon: l.lon };
-    var e = $(CAMPI[k].id + v.id); if (e) e.value = l.testo;
-    campo(v.id, k, l.testo);
+    mettiPunto(v, k, { lat: l.lat, lon: l.lon });
+    var e = $(dati(v, k).id + v.id); if (e) e.value = l.testo;
+    scriviTesto(v, k, l.testo);
     annullaPercorso(v); disegnaPunti(v); calcola(v);
   }
+  function senzaNome(lat, lon) { return 'Punto sulla mappa (' + lat.toFixed(5) + ', ' + lon.toFixed(5) + ')'; }
+  function nuovaTappa(id) {
+    var v = voce(id), t = { k: 't' + Math.random().toString(36).slice(2, 8), testo: '', p: null };
+    if (tappe(v).length >= MAX_TAPPE) return null;
+    v.tappe.push(t); ridisegna(v); $(t.k + '-' + id).focus();
+    return t.k;
+  }
+  function togliTappa(id, k) {
+    var v = voce(id), usata = !!tappa(v, k).testo.trim();
+    v.tappe = tappe(v).filter(function (t) { return t.k !== k; });
+    if (!v.tappe.length) v.viaRitorno = false;
+    ridisegna(v);
+    if (usata) { annullaPercorso(v); disegnaPunti(v); calcola(v); }
+  }
+  function ritorno(id, si) { var v = voce(id); v.viaRitorno = si; if (piene(v).length) { annullaPercorso(v); disegnaPunti(v); calcola(v); } }
+
+  /** Clic sulla mappa: scelta dell'uso del punto e salvataggio nell'elenco personale. */
+  function menu(v, F, m, ll) {
+    var l = { testo: senzaNome(ll.lat, ll.lng), lat: +ll.lat.toFixed(6), lon: +ll.lng.toFixed(6) }, d = document.createElement('div');
+    var vuota = tappe(v).find(function (t) { return !t.testo.trim(); });
+    d.className = 'menu-punto';
+    d.innerHTML = '<p>Cerco l\'indirizzo…</p><div class="azioni"><button type="button" class="btn small" data-u="partenza">Partenza</button>' +
+      (vuota || tappe(v).length < MAX_TAPPE ? '<button type="button" class="btn small" data-u="tappa">Tappa</button>' : '') + '<button type="button" class="btn small" data-u="arrivo">Arrivo</button></div>' +
+      '<input type="text" maxlength="60" placeholder="Nome, es. Casa (facoltativo)" aria-label="Nome del luogo"><button type="button" class="btn small" data-u="salva">★ Salva nel mio elenco</button>';
+    d.onclick = function (e) {
+      var b = e.target.closest('button'), uso = b && b.dataset.u, k = uso; if (!uso) return;
+      if (uso === 'salva') {
+        var n = d.querySelector('input').value.trim(), x = { testo: (n ? n + ', ' : '') + l.testo, lat: l.lat, lon: l.lon };
+        if (!salvaMiei(miei().filter(function (y) { return y.testo !== x.testo; }).concat(x))) { toast('Il browser non permette di salvare.'); return; }
+        l = x; d.querySelector('p').textContent = l.testo; b.textContent = '✓ Salvato su questo dispositivo'; b.disabled = true; return;
+      }
+      if (uso === 'tappa') k = vuota && tappa(v, vuota.k) ? vuota.k : nuovaTappa(v.id);
+      m.closePopup(); chiudiElenchi();
+      if (k && l.testo === senzaNome(ll.lat, ll.lng)) daMappa(v, k, ll); // l'indirizzo arriva dopo
+      else if (k) fissa(v, k, l);
+    };
+    var pop = F.popup({ minWidth: 230, maxWidth: 260 }).setLatLng(ll).setContent(d).openOn(m);
+    indirizzoDi(l.lat, l.lon).then(function (t) { if (t && !d.querySelector('[data-u=salva]').disabled) l.testo = t; d.querySelector('p').textContent = l.testo; if (pop.isOpen()) pop.update(); });
+  }
   function daMappa(v, k, ll) {
-    var lat = +ll.lat.toFixed(6), lon = +ll.lng.toFixed(6), p = CAMPI[k].p;
-    fissa(v, k, { testo: 'Punto sulla mappa (' + lat.toFixed(5) + ', ' + lon.toFixed(5) + ')', lat: lat, lon: lon });
-    var punto = v[p];
+    var lat = +ll.lat.toFixed(6), lon = +ll.lng.toFixed(6);
+    fissa(v, k, { testo: senzaNome(lat, lon), lat: lat, lon: lon });
+    var punto = puntoDi(v, k);
     indirizzoDi(lat, lon).then(function (t) {
-      if (!t || v[p] !== punto) return;
-      var e = $(CAMPI[k].id + v.id); if (e) e.value = t;
-      if (voce(v.id)) campo(v.id, k, t);
+      if (!t || !voce(v.id) || puntoDi(v, k) !== punto) return;
+      var e = $(dati(v, k).id + v.id); if (e) e.value = t;
+      scriviTesto(v, k, t);
     });
   }
   function annullaPercorso(v) {
@@ -159,9 +243,12 @@ window.Tratta = (function () {
   }
   function calcola(v) {
     if (!v.pA || !v.pB) return;
-    var giro = v.giro, a = v.pA.lon + ',' + v.pA.lat, b = v.pB.lon + ',' + v.pB.lat;
+    var giro = v.giro, tt = piene(v);
+    if (tt.some(function (t) { return !t.p; })) { esito(v, 'Scegli ogni tappa dall\'elenco o dalla mappa.'); return; }
+    var mezzo = tt.map(function (t) { return t.p; }), giri = [v.pA].concat(mezzo, v.pB, v.viaRitorno ? mezzo.slice().reverse() : [], v.pA);
+    function somma(legs) { return km(legs.reduce(function (s, l) { return s + l.distance; }, 0)); }
     esito(v, 'Calcolo il percorso…');
-    leggi('https://routing.openstreetmap.de/routed-car/route/v1/driving/' + a + ';' + b + ';' + a + '?overview=full&geometries=geojson').then(function (r) {
+    leggi('https://routing.openstreetmap.de/routed-car/route/v1/driving/' + giri.map(function (p) { return p.lon + ',' + p.lat; }).join(';') + '?overview=full&geometries=geojson').then(function (r) {
       if (giro !== v.giro || !voce(v.id) || !SpeseLogica.isKm(v)) return;
       var x = r.routes && r.routes[0];
       if (r.code !== 'Ok' || !x) throw new Error('nessun percorso');
@@ -170,7 +257,7 @@ window.Tratta = (function () {
       v.linea = x.geometry; v.kmMappa = km(x.distance);
       if (v.mano) campo(v.id, 'quantita', v.quantita); // km già scritti a mano: restano, con l'avviso
       else { v.calcolati = true; scriviKm(v, v.kmMappa); }
-      esito(v, 'Andata ' + km(x.legs[0].distance) + ' km, ritorno ' + km(x.legs[1].distance) + ' km.');
+      esito(v, 'Andata ' + somma(x.legs.slice(0, tt.length + 1)) + ' km' + (tt.length ? ' con ' + tt.length + (tt.length === 1 ? ' tappa' : ' tappe') : '') + ', ritorno ' + somma(x.legs.slice(tt.length + 1)) + ' km' + (v.viaRitorno && tt.length ? ' con le stesse tappe' : '') + '.');
       disegnaPunti(v);
     }).catch(function () { if (giro === v.giro) esito(v, 'Calcolo non riuscito: scrivi i km a mano.'); });
   }
@@ -189,7 +276,7 @@ window.Tratta = (function () {
       var m = F.map(el, { scrollWheelZoom: false, dragging: !F.Browser.mobile, attributionControl: true }).setView([45.65, 13.78], 12);
       m.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
       F.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: ATTR }).addTo(m);
-      m.on('click', function (e) { if (!v.pA) daMappa(v, 'partenza', e.latlng); else if (!v.pB) daMappa(v, 'arrivo', e.latlng); });
+      m.on('click', function (e) { menu(v, F, m, e.latlng); });
       mappe[v.id] = { F: F, m: m, strati: F.layerGroup().addTo(m) };
       disegnaPunti(v);
     }).catch(function () { if (el.isConnected) el.innerHTML = '<p class="small muted" style="padding:12px;margin:0">Mappa non disponibile. Scegli i luoghi dai campi qui sopra o scrivi i km a mano.</p>'; });
@@ -199,10 +286,10 @@ window.Tratta = (function () {
     var F = x.F, limiti = F.latLngBounds([]);
     x.strati.clearLayers();
     if (v.linea) { var g = F.geoJSON(v.linea, { style: { color: '#0b77b8', weight: 5, opacity: .75 }, interactive: false }).addTo(x.strati); limiti.extend(g.getBounds()); }
-    Object.keys(CAMPI).forEach(function (k) {
-      var c = CAMPI[k], p = v[c.p]; if (!p) return;
+    chiavi(v).forEach(function (k) {
+      var c = dati(v, k), p = puntoDi(v, k); if (!p) return;
       limiti.extend([p.lat, p.lon]);
-      F.marker([p.lat, p.lon], { draggable: true, title: c.nome, alt: c.nome, icon: F.divIcon({ className: '', html: '<b class="punto ' + c.lettera + '">' + c.lettera + '</b>', iconSize: [26, 26] }) })
+      F.marker([p.lat, p.lon], { draggable: true, title: c.nome, alt: c.nome, icon: F.divIcon({ className: '', html: '<b class="punto ' + (c.classe || c.lettera) + '">' + c.lettera + '</b>', iconSize: [26, 26] }) })
         .on('dragend', function (e) { daMappa(v, k, e.target.getLatLng()); }).addTo(x.strati);
     });
     if (v.pA && v.pB) x.m.fitBounds(limiti, { padding: [30, 30], maxZoom: 15 });
@@ -213,5 +300,5 @@ window.Tratta = (function () {
     voci.forEach(function (v) { if ($('map-' + v.id)) monta(v); });
   }
 
-  return { html: html, aggiorna: aggiorna, proponi: proponi, scrivi: scrivi, tasto: tasto, esci: esci, scegli: scegli, aMano: aMano, LUOGHI: LUOGHI };
+  return { html: html, aggiorna: aggiorna, proponi: proponi, scrivi: scrivi, tasto: tasto, esci: esci, scegli: scegli, aMano: aMano, arrivo: arrivo, nuovaTappa: nuovaTappa, togliTappa: togliTappa, ritorno: ritorno, dimentica: dimentica, LUOGHI: LUOGHI };
 })();
