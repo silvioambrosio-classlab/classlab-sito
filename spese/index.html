@@ -224,7 +224,7 @@
 <script src="../turni/config.js"></script>
 <script src="config.js?v=1"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="logica.js?v=4"></script>
+<script src="logica.js?v=5"></script>
 <script src="tratta.js?v=2"></script>
 <script src="demo.js?v=3"></script>
 <script>
@@ -266,7 +266,7 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 function mostra(id) { ['login', 'negato', 'app'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
 function mostraLogin(msg) { mostra('login'); $('loginErr').textContent = msg || ''; }
 function nuovaVoce() { return { id: Math.random().toString(36).slice(2), data: S.d ? S.d.oggi : '', attivita: '', categoria: '', motivo: '', importo: '',
-  quantita: '', partenza: '', arrivo: '', condivisa: [], altri: '', autDa: '', autIl: '', file: null }; }
+  quantita: '', partenza: '', arrivo: '', condivisa: [], altri: '', autDa: '', file: null }; }
 const terzi = () => !!S.per;
 const io = () => S.d.utente.email;
 const nomeDi = e => { const p = e === io() ? S.d.utente : (S.d.persone || []).find(x => x.email === e) || S.d.richieste.find(r => r.email === e); return p ? p.nome : e; };
@@ -432,9 +432,8 @@ function cambiaCategoria(id, c) {
   disegna();
 }
 function boxAut(v) {
-  return `<div class="due" style="display:grid"><div><label class="campo" for="au-${v.id}">Chi ha autorizzato la spesa?</label>
-      <select id="au-${v.id}" onchange="campo('${v.id}','autDa',this.value)"><option value="">Scegli…</option>${opzioni(L.AUTORIZZAZIONI, v.autDa)}</select></div>
-    <div><label class="campo" for="ad-${v.id}">Data dell'autorizzazione</label><input type="date" id="ad-${v.id}" max="${S.d.oggi}" value="${esc(v.autIl)}" oninput="campo('${v.id}','autIl',this.value)"></div></div>`;
+  return `<label class="campo" for="au-${v.id}">Chi ha autorizzato la spesa?</label>
+      <select id="au-${v.id}" onchange="campo('${v.id}','autDa',this.value)"><option value="">Scegli…</option>${opzioni(L.AUTORIZZAZIONI, v.autDa)}</select>`;
 }
 /** Ridisegna una parte solo quando cambia, per non togliere il cursore dai campi. */
 function parte(id, chiave, html) { const el = $(id); if (el && el.dataset.k !== chiave) { el.dataset.k = chiave; el.innerHTML = html(); } }
@@ -473,7 +472,7 @@ function richiesta() {
   return {
     per: S.per, ritardo: S.ritardo, dipendente: S.dip,
     voci: S.voci.map(perLogica).map(v => ({ data: v.data, attivita: v.attivita, categoria: v.categoria, motivo: v.motivo, importo: L.isKm(v) ? L.importoVoce(v) : v.importo,
-      quantita: v.quantita, kmMappa: v.kmMappa || '', partenza: v.partenza, arrivo: L.isKm(v) ? Tratta.arrivo(v) : v.arrivo, condivisa: v.condivisa, autDa: v.autDa, autIl: v.autIl, scontrino: v.scontrino,
+      quantita: v.quantita, kmMappa: v.kmMappa || '', partenza: v.partenza, arrivo: L.isKm(v) ? Tratta.arrivo(v) : v.arrivo, condivisa: v.condivisa, autDa: v.autDa, scontrino: v.scontrino,
       file: v.file ? { nome: v.file.nome, tipo: v.file.tipo, base64: v.file.base64 } : null })),
     dichiarazioni: S.dich,
     // conto inviato solo se l'IBAN è stato scritto (l'intestatario è già precompilato col nome)
@@ -488,7 +487,6 @@ function aggiornaRiepilogo() {
     if (L.isKm(v)) $('imp-' + v.id).value = q > 0 ? L.euro(L.importoVoce(v)).slice(2) : '';
     const serve = L.serveAutorizzazione(v);
     parte('aut-' + v.id, String(serve), () => serve ? boxAut(v) : '');
-    if ($('ad-' + v.id)) $('ad-' + v.id).disabled = v.autDa === L.AUTORIZZAZIONI[2];
     const av = L.controllaVoce(v, S.d.oggi, S.dip).avvisi;
     parte('avv-' + v.id, av.join('|'), () => av.length ? `<div class="info warn small" style="margin:0">⚠️ ${av.map(esc).join('<br>⚠️ ')}</div>` : '');
     if ($('lim-' + v.id)) $('lim-' + v.id).textContent = q > 0 ? 'Limite: ' + L.euro(q * n * (t.quantita === 'pasti' ? L.MAX_PASTO : L.MAX_NOTTE)) + ' per ' + n + (n === 1 ? ' persona' : ' persone') : '';

@@ -137,7 +137,7 @@ var SpeseLogica = (function () {
     if (isKm(v)) p.push(v.partenza + ' → ' + v.arrivo + ', ' + String(v.quantita).replace('.', ',') + ' km');
     else if (t && t.quantita && v.quantita) p.push(v.quantita + ' ' + (Number(v.quantita) === 1 ? { pasti: 'pasto', notti: 'notte' }[t.quantita] : t.quantita) + (nPersone(v) > 1 ? ' a persona' : ''));
     if (nPersone(v) > 1) p.push('per ' + nPersone(v) + ' persone, con ' + v.condivisa.join(', '));
-    if (v.autDa) p.push(v.autIl ? 'autorizzata da ' + v.autDa + ' il ' + ggmm(v.autIl) : 'non autorizzata: chiede la ratifica');
+    if (v.autDa) p.push(v.autDa === AUTORIZZAZIONI[2] ? 'non autorizzata: chiede la ratifica' : 'autorizzata da ' + v.autDa + (v.autIl ? ' il ' + ggmm(v.autIl) : '')); // data solo nelle richieste fino al 27/12/2026
     return p.filter(Boolean).join(' · ');
   }
 
@@ -211,7 +211,6 @@ var SpeseLogica = (function () {
     if (t.consiglio) cd('tipologia non prevista dal regolamento');
     if (serveAutorizzazione(v)) {
       if (v.autDa === AUTORIZZAZIONI[2]) cd('senza autorizzazione preventiva: serve la ratifica');
-      else if (dataValida(v.autIl) && dataValida(v.data) && v.autIl > v.data) cd('autorizzazione successiva alla spesa: serve la ratifica');
     }
     if (imp > SOGLIA_CONSIGLIO && v.autDa !== AUTORIZZAZIONI[1]) cd('oltre ' + euro(SOGLIA_CONSIGLIO) + ' senza delibera preventiva del Consiglio');
     return { avvisi: avvisi, consiglio: consiglio };
@@ -219,7 +218,7 @@ var SpeseLogica = (function () {
 
   /**
    * Controlla una richiesta prima dell'invio (pagina e server).
-   * r = { voci:[{data, attivita, categoria, motivo, importo, quantita, kmMappa, partenza, arrivo, condivisa:['Nome', …], autDa, autIl, scontrino:bool}],
+   * r = { voci:[{data, attivita, categoria, motivo, importo, quantita, kmMappa, partenza, arrivo, condivisa:['Nome', …], autDa, scontrino:bool}],
    *       dichiarazioni:{…}, conto:{intestatario, iban}|null, ritardo:'', dipendente:bool }
    * opz = { oggi, contoSalvato:bool, storico:[…], terzi:bool, livello:n }
    * → { errori:[], avvisi:[], totale, senzaScontrino, consiglio:bool }
@@ -249,10 +248,6 @@ var SpeseLogica = (function () {
       }
       if (t && serveAutorizzazione(v)) {
         if (AUTORIZZAZIONI.indexOf(v.autDa) < 0) errori.push(n + 'indica chi ha autorizzato la spesa.');
-        else if (v.autDa !== AUTORIZZAZIONI[2]) {
-          if (!dataValida(v.autIl)) errori.push(n + 'scrivi la data dell\'autorizzazione.');
-          else if (v.autIl > oggi) errori.push(n + 'la data dell\'autorizzazione è nel futuro.');
-        }
       }
       if (mancaDoc(v)) {
         senza++;
