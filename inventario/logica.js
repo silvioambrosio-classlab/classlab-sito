@@ -15,10 +15,12 @@ var InvLogica = (function () {
   }
   function tondo(n) { return Math.round(n * 100) / 100; }
   var SINGOLARE = { pezzi: 'pezzo', confezioni: 'confezione', scatole: 'scatola', rotoli: 'rotolo', flaconi: 'flacone', bottiglie: 'bottiglia', buste: 'busta' };
+  /** Chi conta i pezzi uno a uno non ha "pezzi per confezione": il totale verrebbe moltiplicato due volte. */
+  function contaPezzi(unita) { return /^(pezz[io]|pz\.?)$/i.test(String(unita).trim()); }
   /** "12 confezioni da 25 (300 pezzi)", "1 rotolo", "8 pezzi" */
   function descrivi(a) {
     var u = a.quantita === 1 ? SINGOLARE[a.unita] || a.unita : a.unita;
-    return testo(a.quantita) + ' ' + u + (a.pezzi ? ' da ' + testo(a.pezzi) + ' (' + testo(a.quantita * a.pezzi) + ' pezzi)' : '');
+    return testo(a.quantita) + ' ' + u + (a.pezzi && !contaPezzi(a.unita) ? ' da ' + testo(a.pezzi) + ' (' + testo(a.quantita * a.pezzi) + ' pezzi)' : '');
   }
   function testo(n) { return String(tondo(n)).replace('.', ','); }
 
@@ -98,8 +100,9 @@ var InvLogica = (function () {
       nome: nome, posizione: campo(s.posizione, 80, 'la posizione', false) };
   }
 
-  /** Controlla un materiale da salvare. La quantità si scrive solo alla creazione: poi cambia con i movimenti. */
-  function articolo(tutti, scatole, a) {
+  /** Controlla un materiale da salvare. La quantità si scrive solo alla creazione: poi cambia con i movimenti.
+      usati: codici già presenti nei movimenti, da non riassegnare anche se il materiale è stato tolto. */
+  function articolo(tutti, scatole, a, usati) {
     var vecchio = a.id ? tutti.filter(function (x) { return x.id === a.id; })[0] : null;
     if (a.id && !vecchio) throw new Error('Materiale non trovato: ricarica la pagina.');
     if (!scatole.some(function (x) { return x.codice === a.scatola; })) throw new Error('Scatola non trovata: ricarica la pagina.');
@@ -109,10 +112,12 @@ var InvLogica = (function () {
     if (!senzaSoglia && soglia === null) throw new Error('La scorta minima deve essere un numero.');
     var senzaPezzi = String(a.pezzi == null ? '' : a.pezzi).trim() === '', pezzi = senzaPezzi ? null : numero(a.pezzi);
     if (!senzaPezzi && !(pezzi >= 1)) throw new Error('I pezzi per confezione devono essere un numero.');
+    var unita = campo(a.unita, 20, "l'unità", false) || 'pezzi';
+    if (pezzi !== null && contaPezzi(unita)) throw new Error('Se conti in pezzi, lascia vuoto «Pezzi in ogni confezione». Se conti le confezioni, scrivi «confezioni» come unità.');
     var q = vecchio ? vecchio.quantita : numero(a.quantita);
     if (q === null) throw new Error('Scrivi la quantità presente ora.');
-    return { id: vecchio ? vecchio.id : prossimo(tutti.map(function (x) { return x.id; }), 'A', 4), scatola: a.scatola,
-      nome: nome, unita: campo(a.unita, 20, "l'unità", false) || 'pezzi', quantita: q, soglia: soglia, pezzi: pezzi };
+    return { id: vecchio ? vecchio.id : prossimo(tutti.map(function (x) { return x.id; }).concat(usati || []), 'A', 4), scatola: a.scatola,
+      nome: nome, unita: unita, quantita: q, soglia: soglia, pezzi: pezzi };
   }
 
   var CAMPI = {
