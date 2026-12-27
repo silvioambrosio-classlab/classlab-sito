@@ -4,7 +4,5 @@ Disallow: /turni/
 Disallow: /materiali/
 Disallow: /permessi/
 Disallow: /anagrafica/
-Disallow: /news-editor/
-Disallow: /rassegna-stampa-editor/
 Disallow: /area-team.html
 Sitemap: https://www.classlab.it/sitemap.xml

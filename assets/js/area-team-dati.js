@@ -94,17 +94,5 @@ window.AREA_TEAM = [
     livelli: [1],
     // riservata agli organizzatori (il controllo vero lo fa lo script dei turni)
     solo: ["silvio.ambrosio@classlab.it", "giulio.prodan@classlab.it", "info@classlab.it"]
-  },
-  // Scheda News nascosta per ora: per riattivarla togli "nascosta: true" qui sotto
-  {
-    nascosta: true,
-    titolo: "News",
-    descrizione: "Crea, modifica e pubblica le news del sito (rassegna stampa).",
-    link: "/news-editor/",
-    icona: "documento",
-    nuovaScheda: false,
-    // nessun filtro per livello: decide solo l'elenco qui sotto
-    // (il controllo vero lo fa lo script "ClassLab – Rassegna stampa")
-    solo: ["silvio.ambrosio@classlab.it", "giulio.prodan@classlab.it", "info@classlab.it"]
   }
 ];
