@@ -83,12 +83,24 @@
   .chip.Approvata{background:#cfe2f3;color:var(--navy)}
   .chip.Respinta{background:var(--bad-bg);color:var(--bad)}
   .chip.Rimborsata{background:var(--ok-bg);color:var(--ok)}
+  .chip.confermare{background:var(--warn-bg);color:var(--warn)}
   .chip.warn{background:var(--warn-bg);color:var(--warn)}
 
   /* voce di spesa */
   .voce{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px;position:relative}
   .voce h3{margin:0 0 10px;font-size:14px;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
   .griglia{display:grid;grid-template-columns:150px 1fr 130px;gap:10px}
+  .griglia .due{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .griglia .tre{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 130px;gap:10px}
+  .griglia .sotto{grid-column:1/-1;font-size:13px;color:var(--muted);margin:-2px 0 0}
+  .griglia .larga:empty{display:none}
+  input[readonly]{background:var(--info-bg)}
+  input[type=number]{padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+  .cond summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--blu)}
+  .cond .nomi{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .cond .nomi button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;color:var(--testo)}
+  .cond .nomi button.on{background:var(--blu);border-color:var(--blu);color:#fff;font-weight:600}
+  @media (max-width:620px){.griglia .tre{grid-template-columns:1fr 1fr}.griglia .tre>:first-child{grid-column:1/-1}}
   .griglia .larga{grid-column:1/-1}
   @media (max-width:620px){.griglia{grid-template-columns:1fr 1fr}.griglia .cat{grid-column:1/-1}}
   .file{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px dashed #c4ccd8;border-radius:10px;padding:10px;background:#fbfcfe}
@@ -191,23 +203,27 @@
 <script src="../turni/config.js"></script>
 <script src="config.js?v=1"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="logica.js?v=2"></script>
-<script src="demo.js?v=2"></script>
+<script src="logica.js?v=3"></script>
+<script src="demo.js?v=3"></script>
 <script>
 /* =====================================================================
    CLASSLAB · SPESE E RIMBORSI
    ---------------------------------------------------------------------
-   - Livelli 1–4: nuova richiesta di rimborso (più spese, scontrini,
-     dichiarazioni), le proprie richieste, il proprio conto per il bonifico.
-   - Organizzatori (Silvio, Giulio, info@): tutte le richieste, filtro per
-     persona e stato, approva / respingi / segna rimborsata.
+   - Tutti gli account @classlab.it (livelli 1–5): nuova richiesta di rimborso
+     per sé o per conto di un'altra persona del team, le proprie richieste, il
+     proprio conto per il bonifico. Per conto terzi conferma chi ha speso, oppure
+     un gestore al suo posto se tutte le spese hanno lo scontrino.
+   - Organizzatori (Silvio, Giulio, info@): vedono tutte le richieste.
+     Decide il Presidente; sulle sue richieste decide un altro componente del
+     Consiglio Direttivo (regole in logica.js: puoDecidere, serveConsiglio).
+   - Regole, importi e categorie: «Regolamento rimborsi spese», in logica.js.
    - Scheda «Log» (organizzatori, dal 18/12/2026): tutte le richieste con le
      spese e lo stato, e la cronologia di ogni azione (scheda «Log» del foglio).
      Solo lettura.
    Il controllo vero dei permessi lo fa lo script "ClassLab - Spese" (info@).
    Dati: foglio "ClassLab - Spese" in Drive › ClassLab – Gestione › Spese.
-   Prova senza login: /spese/?demo (organizzatore), /spese/?demo=volontario,
-   /spese/?demo=nuovo (volontario senza richieste né conto).
+   Prova senza login: /spese/?demo (Presidente), poi ?demo=vice, =consigliere,
+   =info, =volontario, =studente (livello 5, senza richieste né conto).
    Conto facoltativo: i campi compaiono solo alla prima richiesta; poi un
    avviso (spegnibile da «Il mio conto») ricorda di inserirlo.
    ===================================================================== */
@@ -216,7 +232,7 @@ const DEMO = new URLSearchParams(location.search).has('demo');
 const API = (window.SPESE_CONFIG || {}).API_URL;
 const call = (fn, ...args) => DEMO ? SpeseDemo[fn](...args) : TeamAuth.chiama(fn, ...args);
 
-const S = { d: null, tab: 'nuova', voci: [], dich: {}, conto: { intestatario: '', iban: '' }, modConto: false,
+const S = { d: null, tab: 'nuova', per: '', dip: false, ritardo: '', dichConf: {}, voci: [], dich: {}, conto: { intestatario: '', iban: '' }, modConto: false,
   fPersona: '', fStato: 'da gestire', cerca: '', aperta: null, invio: false, lStato: 'tutte', lCerca: '', lAperta: null };
 
 /* ---------- utilità ---------- */
@@ -227,7 +243,15 @@ const ggOra = s => s ? gg(s) + (String(s).length > 10 ? ' ' + String(s).slice(11
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
 function mostra(id) { ['login', 'negato', 'app'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
 function mostraLogin(msg) { mostra('login'); $('loginErr').textContent = msg || ''; }
-function nuovaVoce() { return { id: Math.random().toString(36).slice(2), data: S.d ? S.d.oggi : '', categoria: '', motivo: '', importo: '', file: null }; }
+function nuovaVoce() { return { id: Math.random().toString(36).slice(2), data: S.d ? S.d.oggi : '', attivita: '', categoria: '', motivo: '', importo: '',
+  quantita: '', partenza: '', arrivo: '', condivisa: [], altri: '', autDa: '', autIl: '', file: null }; }
+const terzi = () => !!S.per;
+const io = () => S.d.utente.email;
+const nomeDi = e => { const p = e === io() ? S.d.utente : (S.d.persone || []).find(x => x.email === e) || S.d.richieste.find(r => r.email === e); return p ? p.nome : e; };
+/** Voce nel formato di logica.js: scontrino sì/no e nomi della spesa condivisa in un solo elenco. */
+function perLogica(v) {
+  return Object.assign({}, v, { scontrino: !!v.file, condivisa: L.condivisibile(v) ? v.condivisa.concat(v.altri.split(',').map(x => x.trim()).filter(Boolean)) : [] });
+}
 
 /* ---------- finestre ---------- */
 function finestra(html, cls) { $('fin').className = 'fin ' + (cls || ''); $('fin').innerHTML = html; $('velo').classList.remove('hidden'); }
@@ -252,10 +276,12 @@ async function carica() {
 /* ---------- schede ---------- */
 function disegnaTabs() {
   const org = S.d.utente.organizzatore;
-  const daGestire = org ? S.d.richieste.filter(r => r.stato === 'Inviata' || r.stato === 'Approvata').length : 0;
-  const mie = S.d.richieste.filter(r => r.email === S.d.utente.email);
-  const t = [['nuova', 'Nuova richiesta'], ['mie', 'Le mie richieste' + (mie.length ? ' (' + mie.length + ')' : '')], ['conto', 'Il mio conto']];
-  if (org) t.push(['gestione', 'Gestione' + (daGestire ? '<span class="n">' + daGestire + '</span>' : '')], ['log', 'Log']);
+  const gest = org || S.d.utente.consigliere, daGestire = gest ? gestibili().filter(aperte).length : 0;
+  const mie = S.d.richieste.filter(r => r.email === io() || r.compilata === io());
+  const daConf = mie.filter(r => r.email === io() && r.stato === 'Da confermare').length;
+  const t = [['nuova', 'Nuova richiesta'], ['mie', 'Le mie richieste' + (mie.length ? ' (' + mie.length + ')' : '') + (daConf ? '<span class="n">' + daConf + ' da confermare</span>' : '')], ['conto', 'Il mio conto']];
+  if (gest) t.push(['gestione', 'Gestione' + (daGestire ? '<span class="n">' + daGestire + '</span>' : '')]);
+  if (org) t.push(['log', 'Log']);
   $('tabs').innerHTML = t.map(([k, n]) => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${n}</button>`).join('');
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.tab; disegna(); scrollTo(0, 0); } });
@@ -275,10 +301,10 @@ function disegna() {
 /* ---------- conto facoltativo ---------- */
 // Nessuna richiesta inviata finora dalla persona: solo allora il modulo mostra i campi del conto
 function primaRichiesta() { return !S.d.richieste.some(r => r.email === S.d.utente.email); }
-function contoNelModulo() { return !S.d.conto && primaRichiesta(); }
+function contoNelModulo() { return !terzi() && !S.d.utente.condiviso && !S.d.conto && primaRichiesta(); }
 // Avviso "conto non inserito": spegnibile da «Il mio conto»; non serve se il modulo mostra già i campi
 function avvisoConto() {
-  if (S.d.conto || S.d.avvisoContoSpento || (S.tab === 'nuova' && contoNelModulo())) return '';
+  if (S.d.conto || S.d.utente.condiviso || S.d.avvisoContoSpento || (S.tab === 'nuova' && contoNelModulo())) return '';
   return `<div class="info warn" id="avvisoConto" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
     <span>💳 <b>Non hai ancora inserito il conto</b> su cui ricevere i rimborsi.</span>
     <button type="button" class="btn small" onclick="S.tab='conto';disegna();scrollTo(0,0)">Inserisci il conto</button></div>`;
@@ -293,21 +319,33 @@ async function cambiaAvvisoConto(spento) {
    ===================================================================== */
 function vistaNuova() {
   return `
-  <div class="info">Inserisci le spese che hai anticipato per ClassLab: una riga per ogni scontrino. Gli organizzatori controllano la richiesta e ti rimborsano con un bonifico. Riceverai un'email a ogni passaggio.</div>
+  <div class="info">Inserisci le spese che hai anticipato per ClassLab: una voce per ogni scontrino. Invia la richiesta entro 60 giorni dalla spesa. Per le spese di dicembre il termine è il 1° gennaio. Il Presidente controlla la richiesta entro 30 giorni. Ricevi un'email a ogni passaggio.</div>
+  <div class="box"><label class="campo" for="per">Chi ha sostenuto le spese?</label>
+    <select id="per" onchange="cambiaPer(this.value)"><option value="">${S.d.utente.condiviso ? 'Scegli la persona…' : 'Io (' + esc(S.d.utente.nome) + ')'}</option>
+      ${(S.d.persone || []).map(p => `<option value="${esc(p.email)}"${S.per === p.email ? ' selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>
+    ${terzi() ? `<p class="small" style="margin:10px 0 0">Inserisci la richiesta per conto di <b>${esc(nomeDi(S.per))}</b>. Il bonifico va sul suo conto. ${esc(nomeDi(S.per))} riceve un'email e conferma le spese. Se tutte hanno lo scontrino, può confermare anche un gestore.</p>` : ''}
+    <label class="dich" style="border-top:0;padding-bottom:0"><input type="checkbox" id="dip" ${S.dip ? 'checked' : ''} onchange="S.dip=this.checked;S.dich={};disegna()"><span>${terzi() ? 'Questa persona è' : 'Sono'} dipendente o collaboratore retribuito di ClassLab</span></label></div>
   <div id="voci">${S.voci.map(vistaVoce).join('')}</div>
   <button type="button" class="btn add" onclick="aggiungiVoce()">+ Aggiungi un'altra spesa</button>
   <div class="totale"><span>Totale da rimborsare</span><b id="tot">€ 0,00</b></div>
+  <div id="ritardo"></div>
 
   ${contoNelModulo() ? `<h2 class="sez">Conto per il bonifico <span class="small muted" style="font-weight:400">· facoltativo</span></h2>
-    <div class="box"><p class="small muted" style="margin-top:0">È la tua prima richiesta: se vuoi, inserisci ora il conto su cui ricevere il rimborso. Lo salviamo per le prossime volte (lo vedono solo gli organizzatori). Puoi anche lasciarlo vuoto e aggiungerlo più tardi da «Il mio conto».</p>
+    <div class="box"><p class="small muted" style="margin-top:0">È la tua prima richiesta: se vuoi, inserisci ora il conto su cui ricevere il rimborso. Lo salviamo per le prossime volte (lo vedono solo gli organizzatori). ${MINORI} Puoi anche lasciarlo vuoto e aggiungerlo più tardi da «Il mio conto».</p>
       ${campiConto()}</div>` : ''}
 
-  <div class="info warn" id="originali"><b>📌 Scontrini originali:</b> dopo l'invio consegna gli scontrini e le fatture originali (cartacei) a un organizzatore. La foto serve a controllare la richiesta, ma per la contabilità dell'associazione serve l'originale: senza, la spesa potrebbe non essere rimborsata.</div>
+  <div class="info warn" id="originali"><b>📌 Scontrini originali:</b> ${terzi() ? 'chi ha sostenuto la spesa conserva' : 'conserva'} gli scontrini e le fatture originali fino all'approvazione del rendiconto. L'associazione può chiedere di vederli. Per la richiesta basta una foto leggibile o un PDF.</div>
 
   <h2 class="sez">Dichiarazioni</h2>
   <div class="box" id="dich"></div>
   <div id="avvisi"></div>
   <div class="invio"><button type="button" class="btn prim" id="btnInvia" onclick="preInvio()">Invia la richiesta</button></div>`;
+}
+const MINORI = 'Se hai meno di 18 anni, puoi indicare il conto di un genitore o di chi ne fa le veci.';
+function cambiaPer(e) {
+  S.per = e; S.dip = false; S.dich = {};
+  if (e) S.voci.forEach(v => { v.condivisa = v.condivisa.filter(n => n !== nomeDi(e)); });
+  disegna();
 }
 function campiConto() {
   return `<div class="riga2">
@@ -323,29 +361,67 @@ function controllaIban(el) {
   if (m) m.innerHTML = !v ? '' : ok ? '<span style="color:var(--ok)">✓ IBAN valido</span>' : v.length < 27 && v.startsWith('IT') ? '<span class="muted">' + v.length + '/27 caratteri</span>' : '<span style="color:var(--bad)">IBAN non valido</span>';
 }
 
+function opzioni(lista, sel) { return lista.map(x => `<option${x === sel ? ' selected' : ''}>${esc(x)}</option>`).join(''); }
 function vistaVoce(v, i) {
-  const f = v.file;
-  return `<div class="voce" data-id="${v.id}">
-    <h3><span>Spesa ${i + 1}</span>${S.voci.length > 1 ? `<button type="button" class="btn ghost small" onclick="togliVoce('${v.id}')">Rimuovi</button>` : ''}</h3>
+  const f = v.file, t = L.tipo(v.categoria), km = L.isKm(v), q = t && t.quantita, id = v.id;
+  const gruppi = [...new Set(L.TIPI.map(x => x.gruppo))];
+  return `<div class="voce" data-id="${id}">
+    <h3><span>Spesa ${i + 1}</span>${S.voci.length > 1 ? `<button type="button" class="btn ghost small" onclick="togliVoce('${id}')">Rimuovi</button>` : ''}</h3>
     <div class="griglia">
-      <div><label class="campo">Data</label><input type="date" max="${S.d.oggi}" value="${esc(v.data)}" oninput="campo('${v.id}','data',this.value)"></div>
-      <div class="cat"><label class="campo">Categoria</label><select onchange="campo('${v.id}','categoria',this.value)">
-        <option value="">Scegli…</option>${L.CATEGORIE.map(c => `<option${c === v.categoria ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
-      <div><label class="campo">Importo (€)</label><input type="text" class="imp" inputmode="decimal" placeholder="0,00" value="${esc(v.importo)}" oninput="campo('${v.id}','importo',this.value)"></div>
-      <div class="larga"><label class="campo">Motivo della spesa</label><textarea rows="2" placeholder="Es. guanti e pipette per il laboratorio di elettroforesi all'I.C. Roiano" oninput="campo('${v.id}','motivo',this.value)">${esc(v.motivo)}</textarea></div>
-      <div class="larga"><label class="campo">Scontrino o fattura</label>
+      <div><label class="campo" for="d-${id}">Data</label><input type="date" id="d-${id}" max="${S.d.oggi}" value="${esc(v.data)}" oninput="campo('${id}','data',this.value)"></div>
+      <div class="cat"><label class="campo" for="c-${id}">Categoria</label><select id="c-${id}" onchange="cambiaCategoria('${id}',this.value)">
+        <option value="">Scegli…</option>${gruppi.map(g => `<optgroup label="${esc(g)}">${opzioni(L.TIPI.filter(x => x.gruppo === g).map(x => x.nome), v.categoria)}</optgroup>`).join('')}</select></div>
+      <div><label class="campo" for="imp-${id}">Importo (€)</label><input type="text" id="imp-${id}" class="imp" inputmode="decimal" placeholder="0,00" value="${esc(v.importo)}" ${km ? 'readonly title="Lo calcola il gestionale"' : ''} oninput="campo('${id}','importo',this.value)"></div>
+      ${t && t.nota ? `<p class="sotto">${esc(t.nota)}</p>` : ''}
+      ${km ? `<div class="tre">
+        <div><label class="campo" for="p-${id}">Partenza</label><input type="text" id="p-${id}" value="${esc(v.partenza)}" placeholder="Es. Trieste, Strada di Guardiella 24" oninput="campo('${id}','partenza',this.value)"></div>
+        <div><label class="campo" for="a-${id}">Arrivo</label><input type="text" id="a-${id}" value="${esc(v.arrivo)}" placeholder="Es. Muggia, scuola" oninput="campo('${id}','arrivo',this.value)"></div>
+        <div><label class="campo" for="q-${id}">Km totali</label><input type="text" id="q-${id}" class="imp" inputmode="decimal" value="${esc(v.quantita)}" oninput="campo('${id}','quantita',this.value)"></div></div>
+        <p class="sotto">Scrivi i chilometri di andata e ritorno. Rimborso: ${L.euro(L.EURO_KM)} al km.</p>` : ''}
+      ${q && !km ? `<div class="due"><div><label class="campo" for="q-${id}">${q === 'pasti' ? 'Numero di pasti a persona' : 'Numero di notti'}</label>
+          <input type="number" id="q-${id}" min="1" step="1" value="${esc(v.quantita)}" oninput="campo('${id}','quantita',this.value)"></div>
+          <div class="small muted" style="align-self:end;padding-bottom:10px" id="lim-${id}"></div></div>
+        <details class="larga cond" ${v.apri ? 'open' : ''} ontoggle="voce('${id}')&&(voce('${id}').apri=this.open)"><summary>Spesa condivisa con altre persone${L.nPersone(perLogica(v)) > 1 ? ' · ' + L.nPersone(perLogica(v)) + ' persone in totale' : ''}</summary>
+          <div class="nomi">${nomiCondivisa().map(n => `<button type="button" class="${v.condivisa.includes(n) ? 'on' : ''}" aria-pressed="${v.condivisa.includes(n)}" onclick="condividi('${id}',this.textContent)">${esc(n)}</button>`).join('')}</div>
+          <label class="campo" for="al-${id}">Altre persone fuori dal team (nomi separati da virgola)</label>
+          <input type="text" id="al-${id}" value="${esc(v.altri)}" oninput="campo('${id}','altri',this.value)" onchange="disegna()">
+          <p class="sotto" style="margin-top:6px">Chi ha pagato è già contato. Una sola persona chiede il rimborso dell'intero importo.</p></details>` : ''}
+      <div class="larga"><label class="campo" for="at-${id}">Attività</label><select id="at-${id}" onchange="campo('${id}','attivita',this.value)"><option value="">Scegli…</option>${opzioni(L.ATTIVITA, v.attivita)}</select></div>
+      <div class="larga"><label class="campo" for="m-${id}">Motivo della spesa</label><textarea id="m-${id}" rows="2" placeholder="Es. guanti e pipette per il laboratorio di elettroforesi all'I.C. Roiano" oninput="campo('${id}','motivo',this.value)">${esc(v.motivo)}</textarea></div>
+      <div class="larga" id="aut-${id}"></div>
+      ${km ? '' : `<div class="larga"><label class="campo">Scontrino o fattura</label>
         <label class="file ${f ? 'ok' : ''}">
           ${f ? (f.anteprima ? `<img src="${f.anteprima}" alt="">` : '<span style="font-size:26px">📄</span>') + `<span class="nome">${esc(f.nome)} <span class="muted">· ${(f.byte / 1048576).toFixed(1)} MB</span></span><span class="btn small">Cambia</span>`
-            : '<span style="font-size:24px">📷</span><span class="nome"><b>Fotografa o allega lo scontrino</b><br><span class="muted">Foto o PDF, max ' + S.d.maxFileMb + ' MB</span></span><span class="btn small prim">Scegli</span>'}
-          <input type="file" accept="image/*,application/pdf" onchange="scegliFile('${v.id}',this)">
+            : '<span style="font-size:24px">📷</span><span class="nome"><b>Fotografa o allega lo scontrino</b><br><span class="muted">Foto o PDF, max ' + S.d.maxFileMb + ' MB' + (S.dip ? '. Obbligatorio per dipendenti e collaboratori' : t ? t.senzaDoc ? '. Senza scontrino solo per: ' + esc(t.senzaDoc.join(', ')) : '. Obbligatorio per questa categoria' : '') + '</span></span><span class="btn small prim">Scegli</span>'}
+          <input type="file" accept="image/*,application/pdf" onchange="scegliFile('${id}',this)">
         </label>
-        ${f ? `<button type="button" class="btn ghost small" onclick="campo('${v.id}','file',null);disegna()">Togli lo scontrino</button>` : ''}
-      </div>
+        ${f ? `<button type="button" class="btn ghost small" onclick="campo('${id}','file',null);disegna()">Togli lo scontrino</button>` : ''}
+      </div>`}
+      <div class="larga" id="avv-${id}"></div>
     </div></div>`;
 }
+function nomiCondivisa() {
+  const chi = S.per ? nomeDi(S.per) : S.d.utente.nome;
+  return (S.d.persone || []).map(p => p.nome).concat(S.d.utente.condiviso ? [] : [S.d.utente.nome]).filter(n => n !== chi).sort((a, b) => a.localeCompare(b));
+}
+function condividi(id, nome) { const v = voce(id); v.condivisa = v.condivisa.includes(nome) ? v.condivisa.filter(n => n !== nome) : v.condivisa.concat(nome); v.apri = true; disegna(); }
+function cambiaCategoria(id, c) {
+  const v = voce(id), eraKm = L.isKm(v); v.categoria = c;
+  const t = L.tipo(c);
+  if (L.isKm(v)) { v.file = null; v.importo = ''; v.quantita = ''; } else if (eraKm) { v.importo = ''; v.quantita = ''; }
+  if (t && (t.quantita === 'pasti' || t.quantita === 'notti') && !v.quantita) v.quantita = '1';
+  disegna();
+}
+function boxAut(v) {
+  return `<div class="due" style="display:grid"><div><label class="campo" for="au-${v.id}">Chi ha autorizzato la spesa?</label>
+      <select id="au-${v.id}" onchange="campo('${v.id}','autDa',this.value)"><option value="">Scegli…</option>${opzioni(L.AUTORIZZAZIONI, v.autDa)}</select></div>
+    <div><label class="campo" for="ad-${v.id}">Data dell'autorizzazione</label><input type="date" id="ad-${v.id}" max="${S.d.oggi}" value="${esc(v.autIl)}" oninput="campo('${v.id}','autIl',this.value)"></div></div>`;
+}
+/** Ridisegna una parte solo quando cambia, per non togliere il cursore dai campi. */
+function parte(id, chiave, html) { const el = $(id); if (el && el.dataset.k !== chiave) { el.dataset.k = chiave; el.innerHTML = html(); } }
 function voce(id) { return S.voci.find(v => v.id === id); }
 function campo(id, k, val) { voce(id)[k] = val; aggiornaRiepilogo(); }
-function aggiungiVoce() { const p = S.voci[S.voci.length - 1]; const n = nuovaVoce(); if (p && p.data) n.data = p.data; S.voci.push(n); disegna(); }
+function aggiungiVoce() { const p = S.voci[S.voci.length - 1]; const n = nuovaVoce(); if (p) { n.data = p.data; n.attivita = p.attivita; } S.voci.push(n); disegna(); }
 function togliVoce(id) { S.voci = S.voci.filter(v => v.id !== id); disegna(); }
 
 /** Legge il file; le foto vengono ridotte (max 2000 px, JPEG) per caricarle velocemente anche dal telefono. */
@@ -376,7 +452,9 @@ async function riduci(file) {
 
 function richiesta() {
   return {
-    voci: S.voci.map(v => ({ data: v.data, categoria: v.categoria, motivo: v.motivo, importo: v.importo, scontrino: !!v.file,
+    per: S.per, ritardo: S.ritardo, dipendente: S.dip,
+    voci: S.voci.map(perLogica).map(v => ({ data: v.data, attivita: v.attivita, categoria: v.categoria, motivo: v.motivo, importo: L.isKm(v) ? L.importoVoce(v) : v.importo,
+      quantita: v.quantita, partenza: v.partenza, arrivo: v.arrivo, condivisa: v.condivisa, autDa: v.autDa, autIl: v.autIl, scontrino: v.scontrino,
       file: v.file ? { nome: v.file.nome, tipo: v.file.tipo, base64: v.file.base64 } : null })),
     dichiarazioni: S.dich,
     // conto inviato solo se l'IBAN è stato scritto (l'intestatario è già precompilato col nome)
@@ -384,32 +462,49 @@ function richiesta() {
   };
 }
 function aggiornaRiepilogo() {
-  const tot = S.voci.reduce((s, v) => s + (L.numero(v.importo) > 0 ? L.numero(v.importo) : 0), 0);
+  const voci = S.voci.map(perLogica);
+  const tot = voci.reduce((s, v) => s + (L.importoVoce(v) > 0 ? L.importoVoce(v) : 0), 0);
+  voci.forEach(v => {
+    const t = L.tipo(v.categoria), q = L.numero(v.quantita), n = L.nPersone(v);
+    if (L.isKm(v)) $('imp-' + v.id).value = q > 0 ? L.euro(L.importoVoce(v)).slice(2) : '';
+    const serve = L.serveAutorizzazione(v);
+    parte('aut-' + v.id, String(serve), () => serve ? boxAut(v) : '');
+    if ($('ad-' + v.id)) $('ad-' + v.id).disabled = v.autDa === L.AUTORIZZAZIONI[2];
+    const av = L.controllaVoce(v, S.d.oggi, S.dip).avvisi;
+    parte('avv-' + v.id, av.join('|'), () => av.length ? `<div class="info warn small" style="margin:0">⚠️ ${av.map(esc).join('<br>⚠️ ')}</div>` : '');
+    if ($('lim-' + v.id)) $('lim-' + v.id).textContent = q > 0 ? 'Limite: ' + L.euro(q * n * (t.quantita === 'pasti' ? L.MAX_PASTO : L.MAX_NOTTE)) + ' per ' + n + (n === 1 ? ' persona' : ' persone') : '';
+  });
+  const tardi = voci.some(v => L.inRitardo(v, S.d.oggi));
+  parte('ritardo', String(tardi), () => tardi ? `<div class="info warn"><b>Richiesta fuori termine.</b> Decide il Consiglio Direttivo. Scrivi il motivo del ritardo.
+    <textarea rows="2" style="margin-top:8px" oninput="S.ritardo=this.value">${esc(S.ritardo)}</textarea></div>` : '');
   if ($('tot')) $('tot').textContent = L.euro(tot);
-  const serve = L.dichiarazioniRichieste(S.voci.map(v => ({ scontrino: !!v.file })));
+  const serve = L.dichiarazioniRichieste(voci, { terzi: terzi(), livello: S.d.utente.livello, dipendente: S.dip });
   Object.keys(S.dich).forEach(k => { if (!serve[k]) delete S.dich[k]; });
   const box = $('dich');
-  if (box) box.innerHTML = ['principale', 'allego', 'senzaDoc'].filter(k => serve[k]).map(k =>
-    `<label class="dich"><input type="checkbox" ${S.dich[k] ? 'checked' : ''} onchange="S.dich['${k}']=this.checked"><span>${k === 'principale' ? '<b>Dichiarazione del volontario.</b> ' : ''}${esc(L.DICHIARAZIONI[k])}</span></label>`).join('');
-  const lim = L.oltreLimiti(S.d.storico, S.voci.map(v => ({ data: v.data, importo: v.importo, scontrino: !!v.file })));
+  if (box) parte('dich', L.ORDINE_DICH.filter(k => serve[k]).join(), () => caselle(serve, S.dich, 'S.dich'));
+  const lim = S.dip ? [] : L.oltreLimiti(terzi() ? [] : S.d.storico, voci);
   const av = $('avvisi');
   if (av) av.innerHTML = lim.length ? `<div class="info warn"><b>Oltre i limiti per le spese senza scontrino</b><ul>${lim.map(o => '<li>' + esc(L.testoLimite(o)) + '</li>').join('')}</ul>
-    Le spese senza documento oltre questi limiti di norma non sono rimborsabili: allega lo scontrino se ce l'hai.</div>` : '';
+    Allega lo scontrino o togli la spesa: il regolamento non ammette eccezioni.</div>` : '';
+}
+function caselle(serve, stato, nome) {
+  return L.ORDINE_DICH.filter(k => serve[k]).map(k =>
+    `<label class="dich"><input type="checkbox" ${stato[k] ? 'checked' : ''} onchange="${nome}['${k}']=this.checked"><span>${k === 'principale' || k === 'dipendente' ? '<b>Dichiarazione di chi ha sostenuto la spesa.</b> ' : ''}${esc(L.DICHIARAZIONI[k])}</span></label>`).join('');
 }
 
 function preInvio() {
   const r = richiesta();
-  const e = L.valida(r, { oggi: S.d.oggi, contoSalvato: !!S.d.conto, storico: S.d.storico });
+  const e = L.valida(r, { oggi: S.d.oggi, contoSalvato: !!S.d.conto, storico: terzi() ? [] : S.d.storico, terzi: terzi(), livello: S.d.utente.livello });
+  if (S.d.utente.condiviso && !terzi()) e.errori.unshift('Scegli la persona che ha sostenuto le spese.');
   if (e.errori.length) {
     finestra(`<h3>Manca ancora qualcosa</h3><div class="info bad" style="margin:10px 0 0"><ul>${e.errori.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>
       <div class="azioni"><button class="btn prim" onclick="chiudi()">Ok, correggo</button></div>`);
     return;
   }
   if (e.senzaScontrino) {
-    const lim = L.oltreLimiti(S.d.storico, r.voci);
     finestra(`<h3>⚠️ ${e.senzaScontrino === 1 ? 'Una spesa è' : e.senzaScontrino + ' spese sono'} senza scontrino</h3>
-      <p>Senza un documento fiscale la spesa potrebbe <b>non essere contabilizzata né rimborsata</b>.</p>
-      <p class="small">La legge ammette rimborsi senza documento solo entro <b>${L.euro(L.LIMITI.giorno)} al giorno</b> e <b>${L.euro(L.LIMITI.mese)} al mese</b> (art. 17, c. 4, Codice del Terzo Settore).${lim.length ? ' <b style="color:var(--bad)">Questa richiesta supera i limiti.</b>' : ''}</p>
+      <p>Il regolamento la ammette con autocertificazione, solo per i volontari.</p>
+      <p class="small">Limiti: <b>${L.euro(L.LIMITI.giorno)} al giorno</b> e <b>${L.euro(L.LIMITI.mese)} al mese</b> (art. 17, c. 4, Codice del Terzo Settore).</p>
       <p class="small muted">Se hai lo scontrino, anche solo una foto, allegalo ora: basta un minuto.</p>
       <div class="azioni"><button class="btn" onclick="chiudi()">Allego lo scontrino</button><button class="btn prim" onclick="chiudi();invia()">Invia comunque</button></div>`, 'warn');
     return;
@@ -422,11 +517,11 @@ async function invia() {
   try {
     const r = await call('invia', richiesta());
     finestra(`<h3 style="color:var(--ok)">✓ Richiesta ${esc(r.codice)} inviata</h3>
-      <p>Totale <b>${L.euro(r.totale)}</b>. Gli organizzatori la controlleranno e riceverai un'email quando sarà approvata e quando partirà il bonifico.</p>
-      <div class="info warn small">📌 Ricorda di <b>consegnare gli scontrini originali</b> a un organizzatore.</div>
-      ${!S.d.conto && !richiesta().conto ? '<div class="info small">💳 Non hai inserito il conto per il bonifico: aggiungilo da «Il mio conto» prima del rimborso.</div>' : ''}
+      <p>Totale <b>${L.euro(r.totale)}</b>. ${r.daConfermare ? esc(nomeDi(S.per)) + ' riceve un\'email per confermare le spese. Dopo la conferma la richiesta passa a chi decide.' : 'Riceverai un\'email quando la richiesta sarà approvata e quando partirà il bonifico.'}</p>
+      <div class="info warn small">📌 Gli scontrini originali vanno <b>conservati</b> fino all'approvazione del rendiconto.</div>
+      ${!r.daConfermare && !S.d.conto && !richiesta().conto ? '<div class="info small">💳 Non hai inserito il conto per il bonifico: aggiungilo da «Il mio conto» prima del rimborso.</div>' : ''}
       <div class="azioni"><button class="btn prim" onclick="chiudi();S.tab='mie';disegna()">Vedi le mie richieste</button></div>`);
-    S.voci = []; S.dich = {}; S.modConto = false; S.conto.iban = '';
+    S.voci = []; S.dich = {}; S.per = ''; S.dip = false; S.ritardo = ''; S.modConto = false; S.conto.iban = '';
     await ricarica();
   } catch (e) {
     finestra(`<h3>Invio non riuscito</h3><p>${esc(e.message)}</p><div class="azioni"><button class="btn prim" onclick="chiudi()">Ok</button></div>`);
@@ -439,32 +534,64 @@ async function ricarica() { const tab = S.tab; S.d = await call('avvio'); if (!S
 /* =====================================================================
    LE MIE RICHIESTE
    ===================================================================== */
-const SPIEGA = { Inviata: 'In attesa di controllo', Approvata: 'Approvata: bonifico in preparazione', Respinta: 'Respinta', Rimborsata: 'Rimborsata' };
+const SPIEGA = { 'Da confermare': 'In attesa della conferma di chi ha sostenuto le spese o di un gestore', Inviata: 'In attesa di controllo', Approvata: 'Approvata: bonifico in preparazione', Respinta: 'Respinta', Rimborsata: 'Rimborsata' };
 function vistaMie() {
-  const mie = S.d.richieste.filter(r => r.email === S.d.utente.email);
-  if (!mie.length) return `<div class="box vuoto">Non hai ancora inviato richieste.<br><br><button class="btn prim" onclick="S.tab='nuova';disegna()">Nuova richiesta</button></div>`;
+  const mie = S.d.richieste.filter(r => r.email === io()), altri = S.d.richieste.filter(r => r.compilata === io() && r.email !== io());
+  if (!mie.length && !altri.length) return `<div class="box vuoto">Non hai ancora inviato richieste.<br><br><button class="btn prim" onclick="S.tab='nuova';disegna()">Nuova richiesta</button></div>`;
   const attesa = mie.filter(r => r.stato === 'Inviata' || r.stato === 'Approvata').reduce((s, r) => s + r.totale, 0);
   const ricevuto = mie.filter(r => r.stato === 'Rimborsata').reduce((s, r) => s + r.totale, 0);
   return `<div class="kpi"><div><b>${L.euro(attesa)}</b><span>in attesa di rimborso</span></div><div><b>${L.euro(ricevuto)}</b><span>già rimborsati</span></div></div>
-    ${mie.map(r => schedaRichiesta(r, false)).join('')}`;
+    ${mie.map(r => schedaRichiesta(r, false)).join('')}
+    ${altri.length ? '<h2 class="sez">Inserite per altre persone</h2>' + altri.map(r => schedaRichiesta(r, false)).join('') : ''}`;
+}
+/** Richiesta inserita da un'altra persona: controllo e firma di chi ha sostenuto le spese. */
+function boxConferma(r) {
+  const serve = L.dichiarazioniRichieste(r.voci, { livello: S.d.utente.livello, dipendente: r.dipendente }), st = S.dichConf[r.codice] = S.dichConf[r.codice] || {};
+  return `<div class="info warn" style="margin:12px 0 0"><b>${esc(nomeDi(r.compilata))}</b> ha inserito questa richiesta per te. Controlla le spese e firma le dichiarazioni.</div>
+    ${caselle(serve, st, "S.dichConf['" + r.codice + "']")}
+    <div class="azioni"><button class="btn verde small" onclick="conferma('${r.codice}',true)">Confermo</button><button class="btn rosso small" onclick="chiediNonConferma('${r.codice}')">Non confermo</button></div>`;
+}
+function chiediConfermaGestore(c) {
+  const r = trova(c); S.dichConf[c] = {};
+  finestra(`<h3>Conferma ${c}</h3><p><b>${esc(r.nome)}</b> · ${L.euro(r.totale)}</p>${caselle({ gestore: true }, {}, "S.dichConf['" + c + "']")}
+    <p class="small muted">${esc(r.nome)} riceve un'email. Dopo la conferma la richiesta va approvata.</p>
+    <div class="azioni"><button class="btn ghost" onclick="chiudi()">Annulla</button><button class="btn verde" onclick="conferma('${c}',true)">Confermo</button></div>`);
+}
+function chiediNonConferma(c) {
+  finestra(`<h3>Non confermi ${c}?</h3><p class="small">La richiesta viene respinta. Il motivo arriva a chi l'ha inserita.</p>
+    <textarea id="ncMot" rows="3" placeholder="Es. non ho sostenuto io questa spesa"></textarea>
+    <div class="azioni"><button class="btn ghost" onclick="chiudi()">Annulla</button><button class="btn rosso" onclick="conferma('${c}',false,$('ncMot').value)">Non confermo</button></div>`);
+}
+async function conferma(c, ok, motivo) {
+  $('carica').classList.remove('hidden');
+  try { await call('conferma', c, { ok, motivo, dichiarazioni: S.dichConf[c] || {} }); chiudi(); toast(ok ? 'Confermata: ora decide il Consiglio o il Presidente' : 'Non confermata'); S.aperta = c; await ricarica(); }
+  catch (e) { toast(e.message); }
+  finally { $('carica').classList.add('hidden'); }
 }
 function schedaRichiesta(r, org) {
-  const aperta = S.aperta === r.codice;
+  const daFirmare = !org && r.email === io() && r.stato === 'Da confermare', aperta = S.aperta === r.codice || (daFirmare && S.aperta !== '-' + r.codice);
+  const mostraNome = org || r.email !== io(), scad = org ? L.scadenzaGestione(r) : null;
   const conto = org && S.d.conti ? S.d.conti[r.email] : null;
   return `<div class="ric">
-    <div class="testa" onclick="S.aperta=S.aperta==='${r.codice}'?null:'${r.codice}';disegna()">
-      <div><span class="cod">${org ? esc(r.nome) : esc(r.codice)}</span> <span class="chip ${r.stato}">${r.stato}</span>
-        ${r.senzaScontrino ? `<span class="chip warn">${r.senzaScontrino} senza scontrino</span>` : ''}</div>
+    <div class="testa" onclick="S.aperta='${aperta ? '-' : ''}${r.codice}';disegna()">
+      <div><span class="cod">${mostraNome ? esc(r.nome) : esc(r.codice)}</span> <span class="chip ${r.stato}">${r.stato}</span>
+        ${r.senzaScontrino ? `<span class="chip warn">${r.senzaScontrino} senza scontrino</span>` : ''}
+        ${org && r.stato === 'Inviata' && L.serveConsiglio(r, S.d.cariche) ? '<span class="chip warn">decisione del Consiglio</span>' : ''}</div>
       <div class="imp">${L.euro(r.totale)}</div>
-      <div class="sub">${org ? esc(r.codice) + ' · ' : ''}inviata il ${ggOra(r.inviata)} · ${r.voci.length} ${r.voci.length === 1 ? 'spesa' : 'spese'}</div>
+      <div class="sub">${mostraNome ? esc(r.codice) + ' · ' : ''}inviata il ${ggOra(r.inviata)} · ${r.voci.length} ${r.voci.length === 1 ? 'spesa' : 'spese'}${scad ? ` · <span${scad.data < S.d.oggi ? ' style="color:var(--bad);font-weight:600"' : ''}>${scad.testo}${gg(scad.data)}</span>` : ''}</div>
       <div class="sub" style="text-align:right">${aperta ? '▲' : '▼'}</div>
     </div>
     ${aperta ? `<div class="corpo">
-      <table class="voci">${r.voci.map(v => `<tr><td style="white-space:nowrap">${gg(v.data)}</td><td><b>${esc(v.categoria)}</b><br>${esc(v.motivo)}</td>
-        <td class="n">${L.euro(v.importo)}</td><td class="n">${v.scontrino ? (org && v.link ? `<a href="${esc(v.link)}" target="_blank" rel="noopener">Scontrino</a>` : '✓ scontrino') : '<span style="color:var(--bad)">senza</span>'}</td></tr>`).join('')}</table>
+      <table class="voci">${r.voci.map(v => `<tr><td style="white-space:nowrap">${gg(v.data)}</td><td><b>${esc(v.categoria)}</b><br>${esc(v.motivo)}<br><span class="small muted">${esc(L.dettagliVoce(v))}</span></td>
+        <td class="n">${L.euro(v.importo)}</td><td class="n">${v.scontrino ? (org && v.link ? `<a href="${esc(v.link)}" target="_blank" rel="noopener">Scontrino</a>` : '✓ scontrino') : (L.isKm(v) ? '<span class="muted">non serve</span>' : '<span style="color:var(--bad)">senza</span>')}</td></tr>`).join('')}</table>
       <p class="small" style="margin:10px 0 0">${esc(SPIEGA[r.stato] || r.stato)}${r.stato === 'Rimborsata' && r.rimborsata ? ' il ' + gg(r.rimborsata) + (org && r.conto ? ' · da ' + esc(r.conto) : '') : ''}${r.motivoRifiuto ? ' · <b>Motivo:</b> ' + esc(r.motivoRifiuto) : ''}</p>
       ${r.avvisi ? `<div class="info warn small" style="margin:10px 0 0">${esc(r.avvisi)}</div>` : ''}
-      ${org ? `<p class="small" style="margin:10px 0 0">${esc(r.email)} · Bonifico a: ${conto ? '<b>' + esc(conto.intestatario) + '</b> <span class="iban">' + esc(conto.iban) + '</span> <button class="btn ghost small" onclick="copia(\'' + esc(L.normalizzaIban(conto.iban)) + '\')">Copia IBAN</button>' : '<span style="color:var(--bad)">nessun conto salvato</span>'}</p>
+      ${r.compilata ? `<p class="small muted" style="margin:6px 0 0">Inserita da ${esc(nomeDi(r.compilata))}${r.confermata ? ' · confermata il ' + ggOra(r.confermata) + (r.confermataDa && r.confermataDa !== r.email ? ' da ' + esc(nomeDi(r.confermataDa)) + ' (gestore)' : '') : ''}</p>` : ''}
+      ${r.dipendente ? '<p class="small muted" style="margin:6px 0 0">Dipendente o collaboratore retribuito</p>' : ''}
+      ${r.ritardo ? `<p class="small" style="margin:6px 0 0"><b>Motivo del ritardo:</b> ${esc(r.ritardo)}</p>` : ''}
+      ${r.decisioneConsiglio ? `<p class="small" style="margin:6px 0 0"><b>Consiglio Direttivo:</b> ${esc(r.decisioneConsiglio)}</p>` : ''}
+      ${daFirmare ? boxConferma(r) : ''}
+      ${org ? `<p class="small" style="margin:10px 0 0">${esc(r.email)}${!S.d.conti ? '' : ' · Bonifico a: '}${!S.d.conti ? '' : conto ? '<b>' + esc(conto.intestatario) + '</b> <span class="iban">' + esc(conto.iban) + '</span> <button class="btn ghost small" onclick="copia(\'' + esc(L.normalizzaIban(conto.iban)) + '\')">Copia IBAN</button>' : '<span style="color:var(--bad)">nessun conto salvato</span>'}</p>
         ${r.gestitaDa ? `<p class="small muted" style="margin:4px 0 0">Gestita da ${esc(r.gestitaDa)}</p>` : ''}
         ${r.note ? `<p class="small" style="margin:4px 0 0"><b>Nota:</b> ${esc(r.note)}</p>` : ''}
         <div class="azioni">${azioni(r)}</div>` : ''}
@@ -478,7 +605,7 @@ function copia(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Pr
    ===================================================================== */
 function vistaConto() {
   const c = S.d.conto;
-  return `<div class="info">Il conto su cui ricevi i rimborsi. Lo vedono solo gli organizzatori.</div>
+  return `<div class="info">Il conto su cui ricevi i rimborsi. Lo vedono solo gli organizzatori. ${MINORI}</div>
     ${c && !S.modConto ? `<div class="box"><p style="margin:0 0 6px"><b>${esc(c.intestatario)}</b></p><span class="iban">${esc(c.iban)}</span>
       <div class="azioni"><button class="btn" onclick="S.modConto=true;S.conto={intestatario:S.d.conto.intestatario,iban:''};disegna()">Cambia conto</button></div></div>`
     : `<div class="box">${campiConto()}<div class="azioni">${c ? '<button class="btn ghost" onclick="S.modConto=false;disegna()">Annulla</button>' : ''}
@@ -496,8 +623,11 @@ async function salvaConto() {
 /* =====================================================================
    GESTIONE (organizzatori)
    ===================================================================== */
+/** Organizzatori: tutte. Altri componenti del Consiglio: solo le richieste che riguardano il Presidente. */
+const aperte = r => r.stato === 'Da confermare' || r.stato === 'Inviata' || r.stato === 'Approvata';
+function gestibili() { return S.d.utente.organizzatore ? S.d.richieste : S.d.richieste.filter(r => L.puoDecidere(io(), r, S.d.cariche)); }
 function vistaGestione() {
-  const tutte = S.d.richieste;
+  const tutte = gestibili();
   const somma = f => tutte.filter(f).reduce((s, r) => s + r.totale, 0);
   const persone = {};
   tutte.forEach(r => {
@@ -510,14 +640,13 @@ function vistaGestione() {
   const elenco = Object.values(persone).sort((a, b) => (b.attesa + b.approvato) - (a.attesa + a.approvato) || a.nome.localeCompare(b.nome));
   const filtrate = tutte.filter(r =>
     (!S.fPersona || r.email === S.fPersona) &&
-    (S.fStato === 'tutte' || (S.fStato === 'da gestire' ? (r.stato === 'Inviata' || r.stato === 'Approvata') : r.stato === S.fStato)) &&
+    (S.fStato === 'tutte' || (S.fStato === 'da gestire' ? aperte(r) : r.stato === S.fStato)) &&
     (!S.cerca || (r.codice + ' ' + r.nome + ' ' + r.voci.map(v => v.motivo + ' ' + v.categoria).join(' ')).toLowerCase().includes(S.cerca.toLowerCase())));
   return `
   <div class="kpi">
     <div><b>${L.euro(somma(r => r.stato === 'Inviata'))}</b><span>da controllare</span></div>
     <div><b>${L.euro(somma(r => r.stato === 'Approvata'))}</b><span>approvati, da pagare</span></div>
     <div><b>${L.euro(somma(r => r.stato === 'Rimborsata'))}</b><span>rimborsati in totale</span></div>
-    <div><b>${L.euro(somma(r => r.stato === 'Rimborsata' && r.conto === 'Silvio (personale)'))}</b><span>anticipati da Silvio</span></div>
   </div>
   <h2 class="sez" style="margin-top:6px">Per persona <span class="small muted" style="font-weight:400">· tocca una riga per filtrare</span></h2>
   <table class="persone"><tr><th>Persona</th><th class="n">Da controllare</th><th class="n">Da pagare</th><th class="n">Rimborsato</th></tr>
@@ -527,7 +656,7 @@ function vistaGestione() {
   <h2 class="sez">Richieste</h2>
   <div class="filtri">
     <select onchange="S.fPersona=this.value;disegna()"><option value="">Tutte le persone</option>${elenco.map(p => `<option value="${esc(p.email)}"${S.fPersona === p.email ? ' selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>
-    <select onchange="S.fStato=this.value;disegna()">${['da gestire', 'tutte'].concat(L.STATI).map(s => `<option value="${s}"${S.fStato === s ? ' selected' : ''}>${s === 'da gestire' ? 'Da gestire (inviate e approvate)' : s === 'tutte' ? 'Tutti gli stati' : s}</option>`).join('')}</select>
+    <select onchange="S.fStato=this.value;disegna()">${['da gestire', 'tutte'].concat(L.STATI).map(s => `<option value="${s}"${S.fStato === s ? ' selected' : ''}>${s === 'da gestire' ? 'Da gestire' : s === 'tutte' ? 'Tutti gli stati' : s}</option>`).join('')}</select>
     <input type="search" placeholder="Cerca codice, nome, motivo…" value="${esc(S.cerca)}" oninput="S.cerca=this.value;clearTimeout(window._c);window._c=setTimeout(()=>{disegna();const i=document.querySelector('.filtri input');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)">
   </div>
   ${filtrate.map(r => schedaRichiesta(r, true)).join('') || '<div class="box vuoto">Nessuna richiesta con questi filtri.</div>'}
@@ -541,14 +670,15 @@ function vistaGestione() {
    «Riporta a Inviata».
    ===================================================================== */
 const AZIONI_LOG = {
-  Inviata: ['Richiesta inviata', 'Inviata'], approva: ['Approvata', 'Approvata'], respingi: ['Respinta', 'Respinta'],
+  Inviata: ['Richiesta inviata', 'Inviata'], 'Inserita per altri': ['Inserita per un\'altra persona', 'Da confermare'],
+  conferma: ['Confermata', 'Inviata'], 'non conferma': ['Non confermata', 'Respinta'], approva: ['Approvata', 'Approvata'], respingi: ['Respinta', 'Respinta'],
   rimborsa: ['Rimborsata', 'Rimborsata'], riapri: ['Riportata a «Inviata»', 'Inviata'], nota: ['Nota interna', null],
   'Conto aggiornato': ['Conto aggiornato', null]
 };
 function cronologia() {
   const stato = {};
   return (S.d.log || []).map(e => {
-    const a = AZIONI_LOG[e.azione] || [e.azione, null];
+    const a = e.azione === 'riapri' && /ora Da confermare/.test(e.dettagli) ? ['Riportata a «Da confermare»', 'Da confermare'] : AZIONI_LOG[e.azione] || [e.azione, null];
     const da = e.codice ? (stato[e.codice] || '') : '';
     if (e.codice && a[1]) stato[e.codice] = a[1];
     return Object.assign({}, e, { etichetta: a[0], da: a[1] && e.azione !== 'Inviata' ? da : '', a: a[1] || '' });
@@ -590,8 +720,8 @@ function vistaLog() {
         <td>${r.voci.length} · ${esc([...new Set(r.voci.map(v => v.categoria))].join(', '))}</td><td class="n">${L.euro(r.totale)}</td>
         <td><span class="chip ${r.stato}">${r.stato}</span></td></tr>
       ${ap ? `<tr><td colspan="6" style="background:#fcfdff">
-        <table class="voci">${r.voci.map(v => `<tr><td style="white-space:nowrap">${gg(v.data)}</td><td><b>${esc(v.categoria)}</b><br>${esc(v.motivo)}</td>
-          <td class="n">${L.euro(v.importo)}</td><td class="n">${v.scontrino ? (v.link ? `<a href="${esc(v.link)}" target="_blank" rel="noopener">Scontrino</a>` : '✓ scontrino') : '<span style="color:var(--bad)">senza</span>'}</td></tr>`).join('')}</table>
+        <table class="voci">${r.voci.map(v => `<tr><td style="white-space:nowrap">${gg(v.data)}</td><td><b>${esc(v.categoria)}</b><br>${esc(v.motivo)}<br><span class="small muted">${esc(L.dettagliVoce(v))}</span></td>
+          <td class="n">${L.euro(v.importo)}</td><td class="n">${v.scontrino ? (v.link ? `<a href="${esc(v.link)}" target="_blank" rel="noopener">Scontrino</a>` : '✓ scontrino') : (L.isKm(v) ? '<span class="muted">non serve</span>' : '<span style="color:var(--bad)">senza</span>')}</td></tr>`).join('')}</table>
         <p class="small" style="margin:8px 0">${esc(r.email)}${r.gestitaDa ? ' · gestita da ' + chi(r.gestitaDa) : ''}${r.stato === 'Rimborsata' && r.rimborsata ? ' · rimborsata il ' + gg(r.rimborsata) + (r.conto ? ' da ' + esc(r.conto) : '') : ''}${r.motivoRifiuto ? ' · <b>Motivo:</b> ' + esc(r.motivoRifiuto) : ''}${r.note ? ' · <b>Nota:</b> ' + esc(r.note) : ''}</p>
         ${storia.length ? `<table class="persone" style="margin:0">${testaEv(false)}${righeEv(storia, false)}</table>` : '<p class="small muted">Nessuna azione registrata nel Log per questa richiesta.</p>'}
       </td></tr>` : ''}`;
@@ -602,29 +732,41 @@ function vistaLog() {
   ${S.d.urlFoglio ? `<p class="small muted" style="margin-top:18px">Fonte: schede «Richieste», «Voci» e «Log» del foglio <a href="${esc(S.d.urlFoglio)}" target="_blank" rel="noopener">ClassLab - Spese</a>.</p>` : ''}`;
 }
 function azioni(r) {
-  const b = [];
-  if (r.stato === 'Inviata') b.push(`<button class="btn verde small" onclick="decidi('${r.codice}','approva')">✓ Approva</button>`);
-  if (r.stato === 'Approvata') b.push(`<button class="btn prim small" onclick="chiediRimborso('${r.codice}')">💶 Segna come rimborsata</button>`);
-  if (r.stato === 'Inviata' || r.stato === 'Approvata') b.push(`<button class="btn rosso small" onclick="chiediRifiuto('${r.codice}')">Respingi</button>`);
-  if (r.stato !== 'Inviata') b.push(`<button class="btn ghost small" onclick="if(confirm('Riportare ${r.codice} allo stato Inviata?'))decidi('${r.codice}','riapri')">Riporta a «Inviata»</button>`);
-  b.push(`<button class="btn ghost small" onclick="chiediNota('${r.codice}')">Nota interna</button>`);
+  const b = [], u = S.d.utente, decide = L.puoDecidere(u.email, r, S.d.cariche);
+  if (r.stato === 'Da confermare') {
+    const come = L.comeConferma(u.email, r, S.d.gestori || []);
+    if (come === 'gestore') return `<button class="btn verde small" onclick="chiediConfermaGestore('${r.codice}')">Conferma al posto di ${esc(r.nome)}</button>`;
+    return `<span class="small muted">${come === 'persona' ? 'Conferma la richiesta dalla scheda «Le mie richieste».' : r.senzaScontrino ? 'Deve confermare ' + esc(r.nome) + ': c\'è una spesa senza scontrino.' : 'In attesa della conferma di ' + esc(r.nome) + ' o di un gestore.'}</span>`;
+  }
+  if (decide && r.stato === 'Inviata') b.push(`<button class="btn verde small" onclick="${L.serveConsiglio(r, S.d.cariche) ? `chiediConsiglio('${r.codice}')` : `decidi('${r.codice}','approva')`}">✓ Approva</button>`);
+  if (u.paga && r.stato === 'Approvata') b.push(`<button class="btn prim small" onclick="chiediRimborso('${r.codice}')">💶 Segna come rimborsata</button>`);
+  if (decide && (r.stato === 'Inviata' || r.stato === 'Approvata')) b.push(`<button class="btn rosso small" onclick="chiediRifiuto('${r.codice}')">Respingi</button>`);
+  if (decide && r.stato !== 'Inviata') b.push(`<button class="btn ghost small" onclick="if(confirm('Annullare la decisione su ${r.codice}?'))decidi('${r.codice}','riapri')">Riporta a «Inviata»</button>`);
+  if (u.paga) b.push(`<button class="btn ghost small" onclick="chiediNota('${r.codice}')">Nota interna</button>`);
+  if (!decide && r.stato === 'Inviata') b.push(`<span class="small muted" style="align-self:center">${L.delPresidente(r, S.d.cariche) ? 'Decide un altro componente del Consiglio Direttivo.' : 'Decide il Presidente.'}</span>`);
   return b.join('');
+}
+function chiediConsiglio(c) {
+  const r = trova(c);
+  finestra(`<h3>Approva ${c}</h3><p class="small">${L.delPresidente(r, S.d.cariche) ? 'La richiesta riguarda il Presidente.' : 'La richiesta ha almeno una voce che spetta al Consiglio.'} Serve una decisione del Consiglio Direttivo (artt. 4, 8 e 9 del regolamento).</p>
+    <label class="campo" for="cd">Data e modo della decisione</label><textarea id="cd" rows="2" placeholder="Es. riunione online del 20/12/2026"></textarea>
+    <div class="azioni"><button class="btn ghost" onclick="chiudi()">Annulla</button><button class="btn verde" onclick="decidi('${c}','approva',{consiglio:$('cd').value})">Approva</button></div>`);
+  setTimeout(() => $('cd').focus(), 50);
 }
 function trova(c) { return S.d.richieste.find(r => r.codice === c); }
 function chiediRifiuto(c) {
   finestra(`<h3>Respingi ${c}</h3><p class="small">Il motivo arriva via email a ${esc(trova(c).nome)}.</p>
-    <textarea id="mot" rows="3" placeholder="Es. spesa non concordata prima con gli organizzatori"></textarea>
+    <textarea id="mot" rows="3" placeholder="Es. spesa non autorizzata prima"></textarea>
     <div class="azioni"><button class="btn ghost" onclick="chiudi()">Annulla</button><button class="btn rosso" onclick="decidi('${c}','respingi',{motivo:$('mot').value})">Respingi e avvisa</button></div>`);
   setTimeout(() => $('mot').focus(), 50);
 }
 function chiediRimborso(c) {
   const r = trova(c);
   finestra(`<h3>Rimborso ${c}</h3><p><b>${esc(r.nome)}</b> · ${L.euro(r.totale)}</p>
-    <label class="campo">Da quale conto è partito il bonifico?</label>
-    <select id="rConto">${L.CONTI.map(x => `<option>${x}</option>`).join('')}</select>
-    <label class="campo" style="margin-top:10px">Data del bonifico</label><input type="date" id="rData" value="${S.d.oggi}" max="${S.d.oggi}">
+    <p class="small">Bonifico dal ${esc(L.CONTI[0])}.</p>
+    <label class="campo" for="rData">Data del bonifico</label><input type="date" id="rData" value="${S.d.oggi}" max="${S.d.oggi}">
     <p class="small muted">${esc(r.nome)} riceverà un'email di conferma.</p>
-    <div class="azioni"><button class="btn ghost" onclick="chiudi()">Annulla</button><button class="btn prim" onclick="decidi('${c}','rimborsa',{conto:$('rConto').value,data:$('rData').value})">Conferma rimborso</button></div>`);
+    <div class="azioni"><button class="btn ghost" onclick="chiudi()">Annulla</button><button class="btn prim" onclick="decidi('${c}','rimborsa',{data:$('rData').value})">Conferma rimborso</button></div>`);
 }
 function chiediNota(c) {
   finestra(`<h3>Nota interna · ${c}</h3><p class="small muted">Visibile solo agli organizzatori.</p><textarea id="nota" rows="3">${esc(trova(c).note || '')}</textarea>
@@ -635,7 +777,7 @@ async function decidi(c, azione, d) {
   $('carica').classList.remove('hidden');
   try {
     const r = await call('decidi', c, azione, d);
-    chiudi(); toast({ approva: 'Approvata: email inviata', respingi: 'Respinta: email inviata', rimborsa: 'Rimborso registrato: email inviata', riapri: 'Riportata a «Inviata»', nota: 'Nota salvata' }[azione] || r.stato);
+    chiudi(); toast({ approva: 'Approvata: email inviata', respingi: 'Respinta: email inviata', rimborsa: 'Rimborso registrato: email inviata', riapri: 'Decisione annullata', nota: 'Nota salvata' }[azione] || r.stato);
     S.aperta = c; await ricarica();
   } catch (e) { toast(e.message); }
   finally { $('carica').classList.add('hidden'); }
@@ -643,11 +785,9 @@ async function decidi(c, azione, d) {
 
 /* ---------- avvio ---------- */
 if (DEMO) {
-  const q = location.search, vista = /demo=nuovo/.test(q) ? 'nuovo' : /demo=volontario/.test(q) ? 'volontario' : 'organizzatore';
-  const link = { organizzatore: '<a href="?demo">organizzatore</a>', volontario: '<a href="?demo=volontario">volontario</a>', nuovo: '<a href="?demo=nuovo">nuovo volontario (senza conto)</a>' };
-  $('demoBar').innerHTML = 'Modalità prova: dati inventati, niente viene salvato. Vista ' + vista + ' · passa a ' + Object.keys(link).filter(k => k !== vista).map(k => link[k]).join(' o ');
+  $('demoBar').innerHTML = 'Modalità prova: dati inventati, nessuna email. Vista: ' + SpeseDemo.viste.map(v => v.id === SpeseDemo.vista ? '<b>' + v.nome + '</b>' : `<a href="?demo=${v.id}">${v.nome}</a>`).join(' · ') + ' · <a href="#" onclick="SpeseDemo.azzera();return false">Azzera i dati</a>';
   $('demoBar').classList.remove('hidden');
-  $('who').textContent = { nuovo: 'giada.neri@classlab.it', volontario: 'mario.rossi@classlab.it', organizzatore: 'organizzatore.prova@classlab.it' }[vista];
+  $('who').textContent = SpeseDemo.io.email;
   carica();
 } else if (!API) {
   mostraLogin('Pagina non ancora collegata allo script (manca API_URL in spese/config.js).');

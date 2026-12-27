@@ -1,104 +1,159 @@
 /* =====================================================================
    CLASSLAB · SPESE — MODALITÀ PROVA (/spese/?demo)
-   Dati inventati, tutto resta nel browser: nessuna chiamata allo script.
-   /spese/?demo            → vista organizzatore
-   /spese/?demo=volontario → vista di un volontario
+   Dati inventati, nessuna chiamata allo script. Le modifiche restano nella
+   scheda del browser (sessionStorage): si può inviare una richiesta da una
+   vista e approvarla da un'altra. «Azzera i dati» riparte da capo.
+   Viste: ?demo=presidente (anche solo ?demo), vice, consigliere, info,
+   volontario, studente (?demo=nuovo vale come studente).
    ===================================================================== */
 window.SpeseDemo = (function () {
-  var L = window.SpeseLogica;
-  var volontario = /demo=volontario/.test(location.search);
-  var nuovo = /demo=nuovo/.test(location.search); // volontario senza richieste né conto
-  var io = nuovo ? { email: 'giada.neri@classlab.it', nome: 'Giada Neri', livello: 4, organizzatore: false }
-    : volontario ? { email: 'mario.rossi@classlab.it', nome: 'Mario Rossi', livello: 3, organizzatore: false }
-    : { email: 'organizzatore.prova@classlab.it', nome: 'Organizzatore Prova', livello: 1, organizzatore: true };
-  var avvisoSpento = false;
-  function oggi() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  function giorni(n) { var d = new Date(Date.now() - n * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  var contatore = 6;
-  var conti = {
-    'mario.rossi@classlab.it': { nome: 'Mario Rossi', intestatario: 'Mario Rossi', iban: 'IT60 X054 2811 1010 0000 0123 456' },
-    'anna.bianchi@classlab.it': { nome: 'Anna Bianchi', intestatario: 'Anna Bianchi', iban: 'IT02 L123 4512 3451 2345 6789 012' },
-    'luca.verdi@classlab.it': { nome: 'Luca Verdi', intestatario: 'Luca Verdi', iban: 'IT60 X054 2811 1010 0000 0123 456' }
-  };
-  var richieste = [
-    { codice: 'SP-2026-0005', inviata: giorni(0) + ' 18:42', email: 'anna.bianchi@classlab.it', nome: 'Anna Bianchi', totale: 23.6, stato: 'Inviata', senzaScontrino: 1, avvisi: '',
-      voci: [{ n: 1, data: giorni(1), categoria: 'Materiali didattici', motivo: 'Guanti in nitrile e pipette per elettroforesi', importo: 15.2, scontrino: true, link: '#' },
-             { n: 2, data: giorni(1), categoria: 'Trasporti', motivo: 'Biglietto autobus andata e ritorno, I.C. Roiano', importo: 8.4, scontrino: false }] },
-    { codice: 'SP-2026-0004', inviata: giorni(2) + ' 21:10', email: 'mario.rossi@classlab.it', nome: 'Mario Rossi', totale: 46.9, stato: 'Inviata', senzaScontrino: 0, avvisi: '',
-      voci: [{ n: 1, data: giorni(3), categoria: 'Stampa e cancelleria', motivo: 'Stampa schede di laboratorio per 3 classi', importo: 46.9, scontrino: true, link: '#' }] },
-    { codice: 'SP-2026-0003', inviata: giorni(6) + ' 09:15', email: 'luca.verdi@classlab.it', nome: 'Luca Verdi', totale: 62, stato: 'Approvata', senzaScontrino: 0, avvisi: '', gestitaDa: 'giulio.prodan@classlab.it',
-      voci: [{ n: 1, data: giorni(8), categoria: 'Materiali didattici', motivo: 'Cipolle, sale e detersivo per estrazione DNA', importo: 12, scontrino: true, link: '#' },
-             { n: 2, data: giorni(8), categoria: 'Trasporti', motivo: 'Treno Trieste–Pordenone per uscita a Travesio', importo: 50, scontrino: true, link: '#' }] },
-    { codice: 'SP-2026-0002', inviata: giorni(12) + ' 20:01', email: 'mario.rossi@classlab.it', nome: 'Mario Rossi', totale: 18.5, stato: 'Rimborsata', senzaScontrino: 0, avvisi: '',
-      conto: 'Silvio (personale)', rimborsata: giorni(9), gestitaDa: 'organizzatore.prova@classlab.it',
-      voci: [{ n: 1, data: giorni(14), categoria: 'Eventi', motivo: 'Acqua e merenda per giornata di formazione', importo: 18.5, scontrino: true, link: '#' }] },
-    { codice: 'SP-2026-0001', inviata: giorni(20) + ' 22:30', email: 'anna.bianchi@classlab.it', nome: 'Anna Bianchi', totale: 35, stato: 'Respinta', senzaScontrino: 1, avvisi: '',
-      motivoRifiuto: 'Spesa non concordata prima con gli organizzatori.', gestitaDa: 'giulio.prodan@classlab.it',
-      voci: [{ n: 1, data: giorni(21), categoria: 'Altro', motivo: 'Cena dopo il laboratorio', importo: 35, scontrino: false }] }
+  var L = window.SpeseLogica, CHIAVE = 'speseDemo_v3';
+  var viste = [
+    { id: 'presidente', nome: 'Presidente' }, { id: 'vice', nome: 'Vicepresidente' }, { id: 'consigliere', nome: 'Consigliere' },
+    { id: 'info', nome: 'info@' }, { id: 'volontario', nome: 'Volontario (liv. 3)' }, { id: 'studente', nome: 'Studente (liv. 5)' }
   ];
-  // Scheda «Log» del foglio, dal più vecchio (come lo script la restituisce)
-  var S_ = 'organizzatore.prova@classlab.it', G_ = 'giulio.prodan@classlab.it';
-  function ev(quando, chi, codice, azione, dettagli) { return { quando: quando, chi: chi, codice: codice, azione: azione, dettagli: dettagli || '' }; }
-  var log = [
-    ev(giorni(20) + ' 22:30', 'anna.bianchi@classlab.it', 'SP-2026-0001', 'Inviata', '€ 35,00, 1 voci, 1 senza scontrino'),
-    ev(giorni(19) + ' 19:05', G_, 'SP-2026-0001', 'respingi', 'Spesa non concordata prima con gli organizzatori.'),
-    ev(giorni(12) + ' 20:01', 'mario.rossi@classlab.it', 'SP-2026-0002', 'Inviata', '€ 18,50, 1 voci, 0 senza scontrino'),
-    ev(giorni(12) + ' 20:03', 'mario.rossi@classlab.it', '', 'Conto aggiornato', 'IT60 •••• 3456'),
-    ev(giorni(11) + ' 21:40', S_, 'SP-2026-0002', 'approva', ''),
-    ev(giorni(9) + ' 18:12', S_, 'SP-2026-0002', 'rimborsa', 'Silvio (personale), ' + giorni(9)),
-    ev(giorni(6) + ' 09:15', 'luca.verdi@classlab.it', 'SP-2026-0003', 'Inviata', '€ 62,00, 2 voci, 0 senza scontrino'),
-    ev(giorni(5) + ' 20:30', S_, 'SP-2026-0003', 'respingi', 'Manca lo scontrino del treno.'),
-    ev(giorni(5) + ' 22:10', S_, 'SP-2026-0003', 'riapri', 'era Respinta'),
-    ev(giorni(4) + ' 19:00', G_, 'SP-2026-0003', 'approva', ''),
-    ev(giorni(4) + ' 19:02', G_, 'SP-2026-0003', 'nota', 'Scontrino del treno arrivato via email.'),
-    ev(giorni(2) + ' 21:10', 'mario.rossi@classlab.it', 'SP-2026-0004', 'Inviata', '€ 46,90, 1 voci, 0 senza scontrino'),
-    ev(giorni(0) + ' 18:42', 'anna.bianchi@classlab.it', 'SP-2026-0005', 'Inviata', '€ 23,60, 2 voci, 1 senza scontrino')
-  ];
+  var P = 'presidente.prova@classlab.it', V = 'vice.prova@classlab.it', C = 'consigliere.prova@classlab.it', M = 'mario.rossi@classlab.it', A = 'anna.bianchi@classlab.it', U = 'luca.verdi@classlab.it', G = 'giada.neri@classlab.it', I = 'info.prova@classlab.it';
+  var persone = {}; // email → [nome, livello]
+  persone[P] = ['Presidente Prova', 1]; persone[V] = ['Vicepresidente Prova', 1]; persone[C] = ['Consigliere Prova', 1]; persone[I] = ['Info Prova', 1];
+  persone[M] = ['Mario Rossi', 3]; persone[A] = ['Anna Bianchi', 3]; persone[U] = ['Luca Verdi', 4]; persone[G] = ['Giada Neri', 5];
+  var cariche = { presidente: P, consiglio: [V, C] };
+  var q = (location.search.match(/demo=(\w+)/) || [])[1];
+  if (q === 'nuovo') q = 'studente';
+  var vista = viste.some(function (v) { return v.id === q; }) ? q : 'presidente';
+  var mail = { presidente: P, vice: V, consigliere: C, info: I, volontario: M, studente: G }[vista];
+  var io = { email: mail, nome: persone[mail][0], livello: persone[mail][1], organizzatore: [P, V, I].indexOf(mail) >= 0, presidente: mail === P,
+    consigliere: cariche.consiglio.indexOf(mail) >= 0, paga: mail === P || mail === V, condiviso: mail === I };
+
+  function due(n) { return String(n).padStart(2, '0'); }
+  function iso(d) { return d.getFullYear() + '-' + due(d.getMonth() + 1) + '-' + due(d.getDate()); }
+  function oggi() { return iso(new Date()); }
+  function giorni(n) { var d = new Date(); d.setDate(d.getDate() - n); return iso(d); }
   function adesso() { return oggi() + ' ' + new Date().toTimeString().slice(0, 5); }
-  function attesa(x) { return new Promise(function (ok) { setTimeout(function () { ok(JSON.parse(JSON.stringify(x))); }, 350); }); }
-  function storico() {
+
+  function iniziali() {
+    var LAB = L.ATTIVITA[0], MAT = 'Materiali, reagenti, strumentazione e kit';
+    function ric(o) { return Object.assign({ senzaScontrino: 0, avvisi: '', compilata: '', confermata: '', consiglio: false, decisioneConsiglio: '', ritardo: '' }, o); }
+    return {
+      contatore: 8, avvisoSpento: {},
+      conti: (function () { var c = {}; c[M] = { nome: 'Mario Rossi', intestatario: 'Mario Rossi', iban: 'IT60 X054 2811 1010 0000 0123 456' }; c[A] = { nome: 'Anna Bianchi', intestatario: 'Anna Bianchi', iban: 'IT60 X054 2811 1010 0000 0123 456' }; return c; })(),
+      richieste: [
+        ric({ codice: 'SP-2026-0007', inviata: giorni(0) + ' 19:20', email: M, nome: 'Mario Rossi', totale: 12.4, stato: 'Da confermare', compilata: A,
+          voci: [{ n: 1, data: giorni(1), attivita: LAB, categoria: MAT, motivo: 'Guanti in nitrile per elettroforesi', importo: 12.4, scontrino: true, link: '#' }] }),
+        ric({ codice: 'SP-2026-0006', inviata: giorni(1) + ' 18:42', email: P, nome: 'Presidente Prova', totale: 58, stato: 'Inviata', consiglio: true,
+          voci: [{ n: 1, data: giorni(2), attivita: LAB, categoria: 'Pasto in trasferta', motivo: 'Cena dopo il laboratorio a Padova', importo: 58, quantita: 1, condivisa: ['Mario Rossi', 'Anna Bianchi'], autDa: 'Consiglio Direttivo', autIl: giorni(10), scontrino: true, link: '#' }] }),
+        ric({ codice: 'SP-2026-0005', inviata: giorni(2) + ' 18:42', email: A, nome: 'Anna Bianchi', totale: 21.6, stato: 'Inviata', senzaScontrino: 1,
+          voci: [{ n: 1, data: giorni(3), attivita: LAB, categoria: MAT, motivo: 'Pipette per elettroforesi', importo: 15.2, scontrino: true, link: '#' },
+            { n: 2, data: giorni(3), attivita: LAB, categoria: L.CATEGORIE[0], motivo: 'Autobus andata e ritorno, I.C. Roiano', importo: 2.7, autDa: 'Presidente', autIl: giorni(8), scontrino: false },
+            { n: 3, data: giorni(3), attivita: LAB, categoria: 'Auto o moto propria', motivo: 'Trasporto dei kit', importo: 3.7, quantita: 9.25, partenza: 'Trieste', arrivo: 'Muggia', autDa: 'Presidente', autIl: giorni(8), scontrino: false }] }),
+        ric({ codice: 'SP-2026-0004', inviata: giorni(40) + ' 21:10', email: M, nome: 'Mario Rossi', totale: 46.9, stato: 'Inviata',
+          voci: [{ n: 1, data: giorni(42), attivita: LAB, categoria: 'Stampe, cancelleria e posta', motivo: 'Stampa schede di laboratorio per 3 classi', importo: 46.9, scontrino: true, link: '#' }] }),
+        ric({ codice: 'SP-2026-0003', inviata: giorni(6) + ' 09:15', email: U, nome: 'Luca Verdi', totale: 50, stato: 'Approvata', gestitaDa: P, decisa: giorni(4) + ' 19:00',
+          voci: [{ n: 1, data: giorni(8), attivita: LAB, categoria: 'Treno', motivo: 'Treno Trieste–Pordenone per uscita a Travesio', importo: 50, autDa: 'Presidente', autIl: giorni(12), scontrino: true, link: '#' }] }),
+        ric({ codice: 'SP-2026-0002', inviata: giorni(12) + ' 20:01', email: M, nome: 'Mario Rossi', totale: 18.5, stato: 'Rimborsata', conto: 'Conto ClassLab', rimborsata: giorni(9), gestitaDa: P, decisa: giorni(11) + ' 21:40',
+          voci: [{ n: 1, data: giorni(14), categoria: 'Eventi', motivo: 'Richiesta vecchia, con le categorie di prima', importo: 18.5, scontrino: true, link: '#' }] }),
+        ric({ codice: 'SP-2026-0001', inviata: giorni(20) + ' 22:30', email: A, nome: 'Anna Bianchi', totale: 35, stato: 'Respinta', motivoRifiuto: 'Spesa non autorizzata prima.', gestitaDa: P, decisa: giorni(19) + ' 19:05',
+          voci: [{ n: 1, data: giorni(21), categoria: 'Altro', motivo: 'Cena dopo il laboratorio', importo: 35, scontrino: true, link: '#' }] })
+      ],
+      log: [ // scheda «Log» del foglio, dal più vecchio
+        [giorni(40) + ' 21:10', M, 'SP-2026-0004', 'Inviata', '€ 46,90, 1 voci, 0 senza scontrino'],
+        [giorni(20) + ' 22:30', A, 'SP-2026-0001', 'Inviata', '€ 35,00, 1 voci, 0 senza scontrino'],
+        [giorni(19) + ' 19:05', P, 'SP-2026-0001', 'respingi', 'Spesa non autorizzata prima.'],
+        [giorni(12) + ' 20:01', M, 'SP-2026-0002', 'Inviata', '€ 18,50, 1 voci, 0 senza scontrino'],
+        [giorni(11) + ' 21:40', P, 'SP-2026-0002', 'approva', ''],
+        [giorni(9) + ' 18:12', V, 'SP-2026-0002', 'rimborsa', 'Conto ClassLab, ' + giorni(9)],
+        [giorni(6) + ' 09:15', U, 'SP-2026-0003', 'Inviata', '€ 50,00, 1 voci, 0 senza scontrino'],
+        [giorni(4) + ' 19:00', P, 'SP-2026-0003', 'approva', ''],
+        [giorni(2) + ' 18:42', A, 'SP-2026-0005', 'Inviata', '€ 21,60, 3 voci, 1 senza scontrino'],
+        [giorni(1) + ' 18:42', P, 'SP-2026-0006', 'Inviata', '€ 58,00, 1 voci, 0 senza scontrino'],
+        [giorni(0) + ' 19:20', A, 'SP-2026-0007', 'Inserita per altri', 'per Mario Rossi, € 12,40, 1 voci, 0 senza scontrino']
+      ].map(function (x) { return { quando: x[0], chi: x[1], codice: x[2], azione: x[3], dettagli: x[4] }; })
+    };
+  }
+  var D;
+  try { D = JSON.parse(sessionStorage.getItem(CHIAVE)); } catch (e) { /* memoria del browser non disponibile */ }
+  D = D || iniziali();
+  function salva() { try { sessionStorage.setItem(CHIAVE, JSON.stringify(D)); } catch (e) { /* idem */ } }
+  function log(codice, azione, dettagli) { D.log.push({ quando: adesso(), chi: io.email, codice: codice, azione: azione, dettagli: dettagli || '' }); }
+  function rispondi(x) { salva(); return new Promise(function (ok) { setTimeout(function () { ok(JSON.parse(JSON.stringify(x))); }, 250); }); }
+  function errore(t) { return Promise.reject(new Error(t)); }
+  function trova(c) { return D.richieste.filter(function (r) { return r.codice === c; })[0]; }
+  function storico(email) {
     var out = [];
-    richieste.forEach(function (r) { if (r.email === io.email && r.stato !== 'Respinta') r.voci.forEach(function (v) { if (!v.scontrino) out.push({ data: v.data, importo: v.importo }); }); });
+    D.richieste.forEach(function (r) { if (r.email === email && r.stato !== 'Respinta') r.voci.forEach(function (v) { if (L.mancaDoc(v)) out.push(v); }); });
     return out;
   }
   return {
-    attivo: true,
+    attivo: true, viste: viste, vista: vista, io: io,
+    azzera: function () { try { sessionStorage.removeItem(CHIAVE); } catch (e) { /* idem */ } location.reload(); },
     avvio: function () {
-      var d = { utente: io, conto: conti[io.email] ? { intestatario: conti[io.email].intestatario, iban: conti[io.email].iban } : null,
-        richieste: io.organizzatore ? richieste : richieste.filter(function (r) { return r.email === io.email; }),
-        storico: storico(), oggi: oggi(), test: true, maxFileMb: 10, avvisoContoSpento: avvisoSpento };
-      if (io.organizzatore) { d.conti = conti; d.urlFoglio = '#'; d.log = log; }
-      return attesa(d);
+      var conto = D.conti[io.email];
+      var d = { utente: io, cariche: cariche, gestori: [P, V], conto: conto ? { intestatario: conto.intestatario, iban: conto.iban } : null,
+        persone: Object.keys(persone).filter(function (e) { return e !== io.email && e !== I; }).map(function (e) { return { email: e, nome: persone[e][0] }; }).sort(function (a, b) { return a.nome.localeCompare(b.nome); }),
+        richieste: io.organizzatore ? D.richieste : D.richieste.filter(function (r) { return r.email === io.email || r.compilata === io.email || (io.consigliere && L.puoDecidere(io.email, r, cariche)); }),
+        storico: storico(io.email), oggi: oggi(), test: true, maxFileMb: 10, avvisoContoSpento: !!D.avvisoSpento[io.email] };
+      if (io.organizzatore) { d.conti = D.conti; d.urlFoglio = '#'; d.log = D.log; }
+      return rispondi(d);
     },
     invia: function (r) {
-      var e = L.valida(r, { oggi: oggi(), contoSalvato: !!conti[io.email], storico: storico() });
-      if (e.errori.length) return Promise.reject(new Error(e.errori.join(' ')));
-      if (r.conto) conti[io.email] = { nome: io.nome, intestatario: r.conto.intestatario, iban: L.ibanLeggibile(r.conto.iban) };
-      var codice = 'SP-2026-' + String(contatore++).padStart(4, '0');
-      richieste.unshift({ codice: codice, inviata: oggi() + ' ' + new Date().toTimeString().slice(0, 5), email: io.email, nome: io.nome, totale: e.totale,
-        stato: 'Inviata', senzaScontrino: e.senzaScontrino, avvisi: '',
-        voci: r.voci.map(function (v, i) { return { n: i + 1, data: v.data, categoria: v.categoria, motivo: v.motivo, importo: L.cent(L.numero(v.importo)), scontrino: !!v.file, link: v.file ? '#' : '' }; }) });
-      log.push(ev(adesso(), io.email, codice, 'Inviata', L.euro(e.totale) + ', ' + r.voci.length + ' voci, ' + e.senzaScontrino + ' senza scontrino'));
-      return attesa({ codice: codice, totale: e.totale, avvisi: e.avvisi });
+      var terzi = !!r.per && r.per !== io.email, b = terzi ? r.per : io.email;
+      var e = L.valida(r, { oggi: oggi(), contoSalvato: !!D.conti[b], storico: storico(b), terzi: terzi, livello: io.livello });
+      if (io.condiviso && !terzi) e.errori.push('Scegli la persona che ha sostenuto le spese.');
+      if (e.errori.length) return errore(e.errori.join(' '));
+      if (!terzi && r.conto) D.conti[b] = { nome: io.nome, intestatario: r.conto.intestatario, iban: L.ibanLeggibile(r.conto.iban) };
+      var codice = 'SP-' + oggi().slice(0, 4) + '-' + String(D.contatore++).padStart(4, '0');
+      var n = { codice: codice, inviata: adesso(), email: b, nome: persone[b][0], totale: e.totale, stato: terzi ? 'Da confermare' : 'Inviata', senzaScontrino: e.senzaScontrino,
+        avvisi: e.avvisi.filter(function (a) { return /^Spesa \d/.test(a); }).join(' · '), compilata: terzi ? io.email : '', confermata: '', ritardo: r.ritardo || '', dipendente: !!r.dipendente, decisioneConsiglio: '',
+        voci: r.voci.map(function (v, i) { var o = Object.assign({}, v, { n: i + 1, importo: L.importoVoce(v), quantita: L.numero(v.quantita) || 0, link: v.file ? '#' : '' }); delete o.file; if (!L.serveAutorizzazione(v)) o.autDa = o.autIl = ''; return o; }) };
+      n.consiglio = e.consiglio || L.delPresidente(n, cariche);
+      D.richieste.unshift(n);
+      log(codice, terzi ? 'Inserita per altri' : 'Inviata', (terzi ? 'per ' + n.nome + ', ' : '') + L.euro(e.totale) + ', ' + r.voci.length + ' voci, ' + e.senzaScontrino + ' senza scontrino');
+      return rispondi({ codice: codice, totale: e.totale, avvisi: e.avvisi, daConfermare: terzi });
     },
-    avvisoConto: function (spento) { avvisoSpento = !!spento; return attesa({ avvisoContoSpento: avvisoSpento }); },
+    conferma: function (codice, d) {
+      var r = trova(codice);
+      var come = L.comeConferma(io.email, r, [P, V]);
+      if (!come || (come === 'gestore' && !d.ok)) return errore('Non puoi confermare questa richiesta.');
+      if (d.ok) {
+        var err = L.erroriDichiarazioni(r.voci, { livello: io.livello, dipendente: r.dipendente, gestore: come === 'gestore' }, d.dichiarazioni);
+        if (err.length) return errore(err.join(' '));
+        r.stato = 'Inviata'; r.confermata = adesso(); r.confermataDa = io.email; log(codice, 'conferma', come === 'gestore' ? 'al posto di ' + r.nome : '');
+      } else {
+        if (String(d.motivo || '').trim().length < 5) return errore('Scrivi perché non confermi la richiesta.');
+        r.stato = 'Respinta'; r.gestitaDa = io.email; r.motivoRifiuto = 'Non confermata da ' + io.nome + ': ' + d.motivo; log(codice, 'non conferma', r.motivoRifiuto);
+      }
+      return rispondi({ codice: codice, stato: r.stato });
+    },
+    avvisoConto: function (spento) { D.avvisoSpento[io.email] = !!spento; return rispondi({ avvisoContoSpento: !!spento }); },
     salvaConto: function (c) {
-      if (!L.ibanValido(c.iban)) return Promise.reject(new Error('IBAN non valido: controllalo.'));
-      conti[io.email] = { nome: io.nome, intestatario: c.intestatario, iban: L.ibanLeggibile(c.iban) };
-      log.push(ev(adesso(), io.email, '', 'Conto aggiornato', L.ibanMascherato(c.iban)));
-      return attesa({ intestatario: c.intestatario, iban: L.ibanLeggibile(c.iban) });
+      if (!L.ibanValido(c.iban)) return errore('IBAN non valido: controllalo.');
+      D.conti[io.email] = { nome: io.nome, intestatario: c.intestatario, iban: L.ibanLeggibile(c.iban) };
+      log('', 'Conto aggiornato', L.ibanMascherato(c.iban));
+      return rispondi({ intestatario: c.intestatario, iban: L.ibanLeggibile(c.iban) });
     },
     decidi: function (codice, azione, d) {
-      var r = richieste.filter(function (x) { return x.codice === codice; })[0];
-      if (azione === 'approva') { r.stato = 'Approvata'; r.gestitaDa = io.email; }
-      if (azione === 'respingi') { r.stato = 'Respinta'; r.motivoRifiuto = d.motivo; r.gestitaDa = io.email; }
-      if (azione === 'rimborsa') { r.stato = 'Rimborsata'; r.conto = d.conto; r.rimborsata = d.data; }
-      var prima = r.stato;
-      if (azione === 'riapri') { r.stato = 'Inviata'; r.conto = ''; r.rimborsata = ''; r.motivoRifiuto = ''; r.gestitaDa = ''; }
-      if (azione === 'nota') r.note = d.testo;
-      log.push(ev(adesso(), io.email, codice, azione, azione === 'respingi' ? d.motivo : azione === 'rimborsa' ? d.conto + ', ' + d.data :
-        azione === 'riapri' ? 'era ' + prima : azione === 'nota' ? d.testo : ''));
-      return attesa({ codice: codice, stato: r.stato });
+      var r = trova(codice), prima = r.stato, dett = '';
+      if (azione === 'rimborsa' || azione === 'nota') { if (!io.paga) return errore('Non puoi segnare bonifici o note su questa richiesta.'); }
+      else if (!L.puoDecidere(io.email, r, cariche)) return errore('Non puoi decidere su questa richiesta.');
+      if (azione === 'approva') {
+        if (L.serveConsiglio(r, cariche)) {
+          if (String(d.consiglio || '').trim().length < 5) return errore('Scrivi data e modo della decisione del Consiglio Direttivo.');
+          r.decisioneConsiglio = d.consiglio; dett = 'Consiglio Direttivo: ' + d.consiglio;
+        }
+        r.stato = 'Approvata'; r.gestitaDa = io.email; r.decisa = adesso();
+      }
+      if (azione === 'respingi') {
+        if (String(d.motivo || '').trim().length < 5) return errore('Scrivi il motivo del rifiuto: arriva al volontario.');
+        r.stato = 'Respinta'; r.motivoRifiuto = dett = d.motivo; r.gestitaDa = io.email; r.decisa = adesso();
+      }
+      if (azione === 'rimborsa') { r.stato = 'Rimborsata'; r.conto = L.CONTI[0]; r.rimborsata = d.data; dett = r.conto + ', ' + d.data; }
+      if (azione === 'riapri') {
+        r.stato = r.compilata && !r.confermata ? 'Da confermare' : 'Inviata';
+        r.conto = r.rimborsata = r.motivoRifiuto = r.gestitaDa = r.decisa = r.decisioneConsiglio = '';
+        dett = 'era ' + prima + (r.stato === 'Da confermare' ? ', ora Da confermare' : '');
+      }
+      if (azione === 'nota') r.note = dett = d.testo;
+      log(codice, azione, dett);
+      return rispondi({ codice: codice, stato: r.stato });
     }
   };
 })();

@@ -63,9 +63,9 @@ window.AREA_TEAM = [
     link: "/spese/",
     icona: "documento",
     nuovaScheda: false,
-    // livelli 1-4 (non gli studenti FSL); gestione riservata agli organizzatori
+    // tutti i livelli (1-5): anche gli studenti possono chiedere un rimborso
     // (il controllo vero lo fa lo script "ClassLab - Spese" di info@)
-    livelli: [1, 2, 3, 4]
+    livelli: [1, 2, 3, 4, 5]
   },
   {
     titolo: "Anagrafica",
