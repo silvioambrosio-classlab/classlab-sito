@@ -44,8 +44,6 @@ window.CLASSLAB = {
       { testo: "Edizione 2023/24", link: "edizione-2023-24.html" },
       { testo: "Edizione 2022/23", link: "edizione-2022-23.html" }
     ]},
-    // Sezione News nascosta per ora: per riattivarla rimetti la riga qui sotto
-    // { testo: "News", link: "news/" },
     { testo: "Chi siamo", link: "chi-siamo.html" }
   ]
 };
