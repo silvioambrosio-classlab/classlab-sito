@@ -620,20 +620,107 @@ function trovaConflitti(nome, extra){
 
 /* ---------- modali ---------- */
 function apriModal(html){ const m = document.getElementById('modal'); m.classList.remove('wide'); m.innerHTML = html; document.getElementById('modalBg').style.display = 'flex'; }
-function chiudiModal(){ document.getElementById('modalBg').style.display = 'none'; NG = null; ED = null; }
+function chiudiModal(){ document.getElementById('modalBg').style.display = 'none'; NG = null; ED = null; MP = null; }
+
+/* Modifica di un posto dalla scheda "Gestione" (dal 2026-12-29): le persone si scelgono da un elenco a tendina.
+   Team = S.dati.team; studenti FSL = nomi già presenti nei turni. "Altro nome…" apre un campo di testo per chi non è in elenco.
+   Una tendina per ogni voce della cella ("Carlotta + Davide" = due tendine). Il tipo (colore) segue le persone scelte, ma si può cambiare. */
+let MP = null;
+
+const mpVoci = () => MP.voci.map(x => x.v.trim()).filter(Boolean);
+const mpTesto = () => mpVoci().join(' + ');
+const mpTeam = nome => S.dati.team.some(x => eqNome(x, nome));
+
+function mpStudenti(){
+  const per = {};
+  S.dati.giornate.forEach(g => g.turni.forEach(t => t.posti.forEach(p => p.persone.forEach(n => {
+    n = String(n).trim();
+    if (!/[A-Za-zÀ-ÿ]/.test(n) || isC(n) || mpTeam(n)) return;
+    const k = n.toLowerCase().replace(/\.$/, ''); // "Anna M" e "Anna M." = una voce sola, con il punto come nella scheda Ruoli
+    if (!per[k] || (/\.$/.test(n) && !/\.$/.test(per[k]))) per[k] = n;
+  }))));
+  return Object.values(per).sort((a,b) => a.localeCompare(b, 'it'));
+}
+
+function mpTipoAuto(){
+  const v = mpVoci();
+  if (!v.length) return 'vuoto';
+  if (v.some(x => !isC(x) && !mpTeam(x))) return MP.tipo === 'affiancare' && !v.some(mpTeam) ? 'affiancare' : 'fsl';
+  return v.every(isC) ? 'libero' : 'team';
+}
 
 function modalPosto(mat, riga, col, testo, tipo){
-  const tipi = [['team','Team confermato (verde)'],['fsl','Studente FSL (rosa)'],['affiancare','FSL da affiancare (arancione)'],['libero','Posto libero per il team (C)'],['vuoto','Vuoto']];
-  apriModal(`<h3>Modifica posto</h3>
-    <div class="row">Nome nel foglio<input type="text" id="mTesto" value="${esc(testo)}" placeholder="es. Silvio, oppure Estefania"></div>
-    <div class="row">Tipo<select id="mTipo">${tipi.map(([v,l]) => `<option value="${v}" ${v===tipo?'selected':''}>${l}</option>`).join('')}</select></div>
-    <p class="hint">Per due persone nella stessa cella usa "+", es. "C + Sarah".</p>
-    <div class="acts"><button class="btn ghost" data-close>Annulla</button><button class="btn primary" id="mSave">Salva</button></div>`);
-  document.getElementById('mSave').onclick = () => {
-    const nuovo = document.getElementById('mTesto').value, t = document.getElementById('mTipo').value;
-    chiudiModal(); azione('modificaPosto', [mat, riga, col, testo, nuovo, t], 'Posto aggiornato');
-  };
+  const voci = testo.split('+').map(s => s.trim()).filter(s => s && s !== '-').map(v => ({ v, altro:false }));
+  while (voci.length < 2) voci.push({ v:'', altro:false });
+  MP = { mat, riga, col, atteso: testo, voci, tipo, errore:'' };
+  if (!['team','fsl','affiancare','libero','vuoto'].includes(tipo)) MP.tipo = mpTipoAuto();
+  MP.iniziale = mpTesto() + '|' + MP.tipo; // salvare senza cambiare nulla non riscrive la cella
+  mpRender();
 }
+
+function mpRender(){
+  const tipi = [['team','Team confermato (verde o blu)'],['fsl','Studente FSL (rosa)'],['affiancare','FSL da affiancare (arancione)'],['libero','Posto libero per il team (C)'],['vuoto','Vuoto']];
+  const team = S.dati.team, studenti = mpStudenti();
+  const tendina = (x, i) => {
+    const sel = n => !x.altro && eqNome(n, x.v) ? 'selected' : '';
+    const opz = n => `<option value="${esc(n)}" ${sel(n)}>${esc(n)}</option>`;
+    const fuori = !x.altro && x.v && !isC(x.v) && !team.concat(studenti).some(n => eqNome(n, x.v)); // es. "Dani": resta com'è nel foglio
+    return `<div class="row"><label for="mpSel${i}">${i ? 'Seconda persona (facoltativa)' : 'Persona'}</label>
+      <select id="mpSel${i}" data-mpsel="${i}"><option value="">Nessuno</option>${fuori ? opz(x.v) : ''}
+        <option value="C" ${!x.altro && isC(x.v) ? 'selected' : ''}>Posto libero (C)</option>
+        <optgroup label="Team">${team.map(opz).join('')}</optgroup>
+        ${studenti.length ? `<optgroup label="Studenti FSL">${studenti.map(opz).join('')}</optgroup>` : ''}
+        <option value="__altro" ${x.altro ? 'selected' : ''}>+ Altro nome…</option></select>
+      ${x.altro ? `<input type="text" data-mptxt="${i}" value="${esc(x.v)}" maxlength="60" placeholder="Nome da scrivere nel foglio" aria-label="Altro nome">` : ''}</div>`;
+  };
+  apriModal(`<h3>Modifica posto</h3>
+    ${MP.voci.map(tendina).join('')}
+    <div class="row"><label for="mTipo">Tipo</label><select id="mTipo">${tipi.map(([v,l]) => `<option value="${v}" ${v===MP.tipo?'selected':''}>${l}</option>`).join('')}</select></div>
+    <p class="hint">Il tipo si imposta da solo quando scegli le persone. Per uno studente alla prima uscita scegli "FSL da affiancare".</p>
+    ${MP.errore ? `<p class="ng-err">${esc(MP.errore)}</p>` : ''}
+    <div class="acts"><button class="btn ghost" data-close>Annulla</button><button class="btn primary" id="mSave">Salva</button></div>`);
+  document.getElementById('mSave').onclick = mpSalva;
+}
+
+function mpSalva(){
+  const nomi = mpVoci(), testo = mpTesto();
+  MP.errore = MP.voci.some(x => x.altro && !x.v.trim()) ? 'Scrivi il nome oppure scegli una voce dall\'elenco.'
+    : nomi.some(n => /^[=@+]/.test(n)) ? 'Il nome non può iniziare con "=", "@" o "+".'
+    : nomi.some((n, i) => !isC(n) && nomi.findIndex(m => eqNome(m, n)) !== i) ? 'Hai scelto due volte la stessa persona.'
+    : !nomi.length && !['libero','vuoto'].includes(MP.tipo) ? 'Scegli una persona.' : '';
+  if (MP.errore){ mpRender(); return; }
+  const { mat, riga, col, atteso, tipo, iniziale } = MP;
+  chiudiModal();
+  if (testo + '|' + tipo === iniziale) return;
+  azione('modificaPosto', [mat, riga, col, atteso, testo, tipo], 'Posto aggiornato');
+}
+
+document.addEventListener('change', e => {
+  if (!MP) return;
+  const t = e.target;
+  if (t.dataset.mpsel){
+    const i = Number(t.dataset.mpsel), altro = t.value === '__altro';
+    MP.voci[i] = { v: altro ? '' : t.value, altro };
+    MP.errore = '';
+    if (!altro) MP.tipo = mpTipoAuto();
+    mpRender();
+    const f = document.querySelector(altro ? `[data-mptxt="${i}"]` : `[data-mpsel="${i}"]`);
+    if (f) f.focus();
+  } else if (t.id === 'mTipo'){
+    MP.tipo = t.value;
+    // "Vuoto" e "Posto libero" senza nomi: le tendine mostrano quello che finirà nel foglio
+    if (MP.tipo === 'vuoto') MP.voci = MP.voci.map(() => ({ v:'', altro:false }));
+    else if (MP.tipo === 'libero' && !mpVoci().length) MP.voci[0] = { v:'C', altro:false };
+    MP.errore = '';
+    mpRender();
+  }
+});
+document.addEventListener('input', e => {
+  if (!MP || !e.target.dataset.mptxt) return;
+  MP.voci[Number(e.target.dataset.mptxt)].v = e.target.value;
+  MP.tipo = mpTipoAuto(); // senza ridisegnare: il campo di testo tiene il cursore
+  document.getElementById('mTipo').value = MP.tipo;
+});
 
 function modalGiornata(mat, riga){
   const g = S.dati.giornate.find(x => x.materia === mat && x.riga === riga);
