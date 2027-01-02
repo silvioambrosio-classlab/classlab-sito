@@ -27,7 +27,7 @@ window.InventarioDemo = (function () {
     return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
   }
   function aggiungi(op, righe, nota, chi, meno) {
-    righe.forEach(function (m) { movimenti.unshift(Object.assign({ op: op, t: Date.now() - (meno || 0) * 36e5, quando: adesso(meno), chi: chi || IO, nota: nota || '' }, m)); });
+    righe.forEach(function (m) { movimenti.unshift(Object.assign({ op: op, t: Date.now() - (meno || 0) * 36e5, quando: adesso(meno), chi: chi || IO, }, m, { nota: L.notaDi(m, nota) })); });
   }
   if (locali) { luoghi = locali.luoghi || []; scatole = locali.scatole; articoli = locali.articoli; movimenti = locali.movimenti; log = locali.log || []; }
   else {
@@ -46,7 +46,10 @@ window.InventarioDemo = (function () {
   }
   return {
     avvio: function () { return risposta(tutto); },
-    registra: function (r) { return risposta(function () { if (!movimenti.some(function (m) { return m.op === r.op; })) scrivi(r.op, L.registra(articoli, r), r.nota); return tutto(); }); },
+    registra: function (r) { return risposta(function () { 
+      var d, nuovi = movimenti.some(function (m) { return m.op === r.op; }) ? [] : L.registra(articoli, r);
+      if (nuovi.length) scrivi(r.op, nuovi, r.nota);
+      d = tutto(); if (nuovi.some(function (m) { return m.ultimo; })) d.email = 'prova'; return d; }); },
     annulla: function (op) { return risposta(function () { scrivi(L.opAnnullo(op), L.annulla(articoli, movimenti, op), ''); return tutto(); }); },
     salvaLuogo: function (l) { return risposta(function () {
       var n = L.luogo(luoghi, l), v = luoghi.filter(function (x) { return x.codice === n.codice; })[0];

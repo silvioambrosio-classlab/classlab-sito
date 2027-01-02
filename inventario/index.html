@@ -80,6 +80,7 @@
   .mat{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 14px}
   .mat.scelto{background:#f1f8fe}
   .mat .btn.link{font-size:13px;font-weight:500}
+  .ultimo{display:flex;align-items:center;gap:8px;font-size:13px;min-height:32px;cursor:pointer} .ultimo input{width:20px;height:20px;margin:0;accent-color:var(--blu)}
   .passo{display:flex}
   .passo button{width:46px;height:46px;border:1px solid #c3cedb;background:#fff;font-size:22px;line-height:1;color:var(--navy)}
   .passo button:first-child{border-radius:10px 0 0 10px} .passo button:last-child{border-radius:0 10px 10px 0}
@@ -147,9 +148,9 @@
 <script src="../turni/config.js"></script>
 <script src="config.js?v=1"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="logica.js?v=5"></script>
+<script src="logica.js?v=6"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=5"></script>
+<script src="demo.js?v=6"></script>
 <script>
 /* =====================================================================
    CLASSLAB · INVENTARIO DELLA SEDE
@@ -159,6 +160,7 @@
    l'indirizzo /inventario/?s=M01 (o Z01); i luoghi no.
    Nel codice "scatola" = mobile o zona.
    Inquadrando il QR si apre il mobile: si scrive quanto si prende, si aggiunge o si conta.
+   "Ho preso l'ultimo": lo script manda un'email a Giulio (CONFIG.ULTIMO_PEZZO).
    Solo per Silvio, Giulio, info@ e Davide: il controllo vero lo fa lo
    script "ClassLab - Inventario" (CONFIG.PERSONE).
    Dati: foglio "ClassLab - Inventario" in Drive › ClassLab – Gestione.
@@ -168,7 +170,7 @@ const L = InvLogica, PAR = new URLSearchParams(location.search), DEMO = PAR.has(
 const API = (window.INVENTARIO_CONFIG || {}).API_URL;
 const INDIRIZZO = 'https://www.classlab.it/inventario/?s='; // scritto nei QR: non cambiarlo dopo la stampa
 const call = (fn, ...a) => DEMO ? InventarioDemo[fn](...a) : TeamAuth.chiama(fn, ...a);
-const S = { d: null, vista: 'scatole', scatola: (PAR.get('s') || '').toUpperCase(), tipo: 'prelievo', q: {}, nota: '', op: '', sospesa: false, occupato: false, cerca: '', fChi: '', fScatola: '', fMat: '' };
+const S = { d: null, vista: 'scatole', scatola: (PAR.get('s') || '').toUpperCase(), tipo: 'prelievo', q: {}, u: {}, nota: '', op: '', sospesa: false, occupato: false, cerca: '', fChi: '', fScatola: '', fMat: '' };
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -182,6 +184,8 @@ const perNome = (a, b) => a.nome.localeCompare(b.nome, 'it', { numeric: true });
 const gruppi = () => [...[...S.d.luoghi].sort(perNome), { codice: '', nome: 'Luogo non indicato' }]
   .map(l => ({ l, s: S.d.scatole.filter(x => x.luogo === l.codice).sort(perNome) })).filter(g => g.l.codice || g.s.length);
 const scelte = (attuale, prima) => (prima || '') + gruppi().filter(g => g.s.length).map(g => `<optgroup label="${esc(g.l.nome)}">${g.s.map(x => `<option value="${x.codice}"${x.codice === attuale ? ' selected' : ''}>${x.codice} · ${esc(x.nome)}</option>`).join('')}</optgroup>`).join('');
+/** I materiali toccati: con una quantità (q) o con la spunta "Ho preso l'ultimo" (u). */
+const scelti = () => [...new Set([...Object.keys(S.q), ...Object.keys(S.u)])];
 const quanti = (k, uno, tanti) => k + ' ' + (k === 1 ? uno : tanti);
 const daComprare = () => S.d.articoli.filter(a => L.stato(a) !== 'ok').sort((a, b) => a.quantita - b.quantita || a.nome.localeCompare(b.nome, 'it'));
 const nomeDa = e => String(e).split('@')[0].split('.').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
@@ -208,15 +212,15 @@ async function scrivi(fn, arg) {
 
 /* ---------- navigazione: ogni mobile e ogni zona ha il suo indirizzo, "indietro" funziona ---------- */
 function vai(vista, codice) {
-  if (Object.keys(S.q).length && !confirm('Le quantità scritte non sono ancora registrate. Le lasci perdere?')) return;
+  if (scelti().length && !confirm('Le quantità scritte non sono ancora registrate. Le lasci perdere?')) return;
   azzera(); S.vista = vista; S.scatola = codice || '';
   const p = new URLSearchParams(); if (DEMO) p.set('demo', ''); if (codice) p.set('s', codice);
   history.pushState({ vista }, '', location.pathname + (String(p) ? '?' + String(p).replace('demo=', 'demo') : ''));
   disegna(); scrollTo(0, 0);
 }
 addEventListener('popstate', e => { azzera(); S.vista = (e.state && e.state.vista) || 'scatole'; S.scatola = (new URLSearchParams(location.search).get('s') || '').toUpperCase(); if (S.d) disegna(); });
-addEventListener('beforeunload', e => { if (Object.keys(S.q).length) e.preventDefault(); });
-function azzera() { S.modifica = false; S.q = {}; S.nota = ''; S.op = ''; S.sospesa = false; S.tipo = 'prelievo'; }
+addEventListener('beforeunload', e => { if (scelti().length) e.preventDefault(); });
+function azzera() { S.modifica = false; S.q = {}; S.u = {}; S.nota = ''; S.op = ''; S.sospesa = false; S.tipo = 'prelievo'; }
 
 /* ---------- disegno ---------- */
 function disegna() {
@@ -266,6 +270,7 @@ function vistaScatola() {
     ${S.sospesa ? `<div class="avviso bad" style="margin:14px 0 0"><b>Connessione interrotta.</b> Non so se la registrazione è arrivata. Premi di nuovo il pulsante in basso: se era già arrivata, non viene contata due volte.</div>` : ''}
     <div class="modi" role="group" aria-label="Cosa fai">${Object.keys(MODI).map(k => `<button type="button" aria-pressed="${S.tipo === k}" ${S.sospesa ? 'disabled' : ''} onclick="modo('${k}')">${MODI[k][0]}</button>`).join('')}</div>
     ${S.tipo === 'conta' ? '<p class="small muted" style="margin:10px 0 0">Scrivi quanti ne vedi ora. Lascia vuoti i materiali che non conti.</p>' : ''}
+    ${S.tipo === 'prelievo' && m.length ? '<p class="small muted" style="margin:10px 0 0">Se prendi l\'ultimo pezzo, spunta la casella: Giulio riceve un\'email. Vale anche se la quantità scritta qui è sbagliata.</p>' : ''}
     <ul class="lista">${m.map(a => `<li class="mat" id="m-${a.id}">${corpo(a)}</li>`).join('') || '<li class="vuoto">Nessun materiale qui dentro.</li>'}</ul>
     <div class="azioni"><button type="button" class="btn" onclick="modArticolo('')">Aggiungi un materiale</button>${m.length ? `<button type="button" class="btn" aria-pressed="${!!S.modifica}" onclick="S.modifica=!S.modifica;ridisegna()">${S.modifica ? 'Fine modifiche' : 'Modifica i materiali'}</button>` : ''}</div>
     <div class="piede" id="piede">${piede()}</div>`;
@@ -276,11 +281,12 @@ function corpo(a) {
     <div class="passo"><button type="button" ${bl} aria-label="Togli uno: ${esc(a.nome)}" onclick="passo('${a.id}',-1)">−</button>
       <input type="text" inputmode="decimal" autocomplete="off" ${bl} aria-label="Quantità: ${esc(a.nome)}" placeholder="${S.tipo === 'conta' ? '' : '0'}" value="${esc(v)}" onfocus="this.select()" oninput="scriviQ('${a.id}',this.value)">
       <button type="button" ${bl} aria-label="Aggiungi uno: ${esc(a.nome)}" onclick="passo('${a.id}',1)">+</button></div>
+    ${S.tipo === 'prelievo' ? `<label class="ultimo"><input type="checkbox" ${bl} ${S.u[a.id] ? 'checked' : ''} aria-label="Ho preso l'ultimo: ${esc(a.nome)}" onchange="segnaUltimo('${a.id}',this.checked)">Ho preso l'ultimo</label>` : ''}
     ${S.modifica ? `<button type="button" class="btn link" style="justify-self:start" onclick="modArticolo('${a.id}')">Modifica</button>` : ''}`;
 }
 /** Ridisegna senza perdere le quantità scritte. */
-function ridisegna() { disegna(); Object.keys(S.q).forEach(id => { const x = $('m-' + id); if (x) x.classList.add('scelto'); }); }
-function modo(k) { S.tipo = k; S.q = {}; S.op = ''; disegna(); }
+function ridisegna() { disegna(); scelti().forEach(id => { const x = $('m-' + id); if (x) x.classList.add('scelto'); }); }
+function modo(k) { S.tipo = k; S.q = {}; S.u = {}; S.op = ''; disegna(); }
 function passo(id, d) {
   const a = S.d.articoli.find(x => x.id === id), ora = L.numero(S.q[id]);
   let v = (ora === null ? (S.tipo === 'conta' ? a.quantita : 0) : ora) + d;
@@ -291,21 +297,28 @@ function passo(id, d) {
 }
 function scriviQ(id, v) {
   if (String(v).trim() === '') delete S.q[id]; else S.q[id] = v;
-  S.op = ''; $('m-' + id).classList.toggle('scelto', S.q[id] != null); $('piede').innerHTML = piede();
+  aggiorna(id);
 }
+function segnaUltimo(id, si) { if (si) S.u[id] = true; else delete S.u[id]; aggiorna(id); }
+function aggiorna(id) { S.op = ''; $('m-' + id).classList.toggle('scelto', scelti().includes(id)); $('piede').innerHTML = piede(); }
 function piede() {
-  const k = Object.keys(S.q).length;
+  const k = scelti().length;
   return `<div class="wrap"><input type="text" maxlength="200" aria-label="Nota facoltativa" placeholder="Nota" value="${esc(S.nota)}" ${S.sospesa ? 'disabled' : ''} oninput="S.nota=this.value">
     <button type="button" class="btn prim" id="btnReg" ${k ? '' : 'disabled'} onclick="registra()">${MODI[S.tipo][1]}${k ? ' (' + k + ')' : ''}</button></div>`;
 }
 async function registra() {
   S.op = S.op || crypto.randomUUID();
-  const r = { op: S.op, scatola: S.scatola, tipo: S.tipo, nota: S.nota, righe: Object.keys(S.q).map(id => ({ id, q: S.q[id] })) };
+  const r = { op: S.op, scatola: S.scatola, tipo: S.tipo, nota: S.nota, righe: scelti().map(id => ({ id, q: S.q[id] == null ? '' : S.q[id], ultimo: !!S.u[id] })) };
   // In attesa dopo un errore di rete i controlli locali si saltano: decide lo script
   if (!S.sospesa) try { L.registra(S.d.articoli, r); } catch (e) { avviso('Controlla le quantità', e.message); return; }
   $('btnReg').disabled = true; $('btnReg').textContent = 'Salvataggio…';
   const e = await scrivi('registra', r);
-  if (!e) { azzera(); disegna(); toast('Registrato. Per correggere, apri «Log» e premi «Annulla».'); return; }
+  if (!e) {
+    azzera(); disegna();
+    if (S.d.email === 'errore') avviso('Prelievo registrato, email non inviata', 'Giulio non ha ricevuto l\'avviso. Scrivigli tu che il materiale è finito.');
+    else toast(S.d.email === 'inviata' ? 'Registrato. Giulio riceve un\'email.' : S.d.email === 'prova' ? 'Registrato. In prova non parte nessuna email.' : 'Registrato. Per correggere, apri «Log» e premi «Annulla».');
+    return;
+  }
   if (e.auth) return; // compare l'accesso: le quantità scritte restano
   S.sospesa = rete(e);
   if (!S.sospesa) { S.op = ''; avviso('Registrazione non salvata', e.message); await scrivi('avvio'); }

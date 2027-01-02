@@ -33,8 +33,9 @@ var InvLogica = (function () {
   /**
    * Calcola una registrazione, senza scrivere nulla.
    * articoli: [{id, scatola, nome, quantita}]
-   * r: {op, scatola, tipo: prelievo|carico|conta, righe: [{id, q}], nota}
-   * Restituisce i movimenti: [{id, scatola, nome, tipo, variazione, prima, dopo}]. Se una riga non va, si ferma tutto.
+   * r: {op, scatola, tipo: prelievo|carico|conta, righe: [{id, q, ultimo}], nota}
+   * ultimo: la persona ha preso l'ultimo pezzo. Vale solo per i prelievi e anche senza quantità (movimento 0). La quantità non si corregge da sola: decide Giulio.
+   * Restituisce i movimenti: [{id, scatola, nome, tipo, variazione, prima, dopo, ultimo}]. Se una riga non va, si ferma tutto.
    */
   function registra(articoli, r) {
     if (['prelievo', 'carico', 'conta'].indexOf(r.tipo) < 0) throw new Error('Tipo di registrazione non valido.');
@@ -46,13 +47,16 @@ var InvLogica = (function () {
       if (!a) throw new Error('Un materiale non è più qui: ricarica la pagina.');
       if (visti[a.id]) throw new Error('Materiale ripetuto: ' + a.nome + '.');
       visti[a.id] = true;
-      var q = numero(x.q);
-      if (q === null || (r.tipo !== 'conta' && q === 0)) throw new Error('Quantità non valida per ' + a.nome + '.');
+      var ultimo = r.tipo === 'prelievo' && x.ultimo === true;
+      var q = ultimo && String(x.q == null ? '' : x.q).trim() === '' ? 0 : numero(x.q);
+      if (q === null || (r.tipo !== 'conta' && q === 0 && !ultimo)) throw new Error('Quantità non valida per ' + a.nome + '.');
       if (r.tipo === 'prelievo' && q > a.quantita) {
-        throw new Error(a.nome + ': qui risultano ' + testo(a.quantita) + '. Se ne vedi di più, registra prima una conta.');
+        throw new Error(a.nome + ': qui risultano ' + testo(a.quantita) + (ultimo ? '. Scrivi ' + testo(a.quantita) + ' e lascia la spunta: Giulio corregge i conti.' : '. Se ne vedi di più, registra prima una conta.'));
       }
       var dopo = tondo(r.tipo === 'conta' ? q : r.tipo === 'carico' ? a.quantita + q : a.quantita - q);
-      return { id: a.id, scatola: a.scatola, nome: a.nome, tipo: TIPI[r.tipo], variazione: tondo(dopo - a.quantita), prima: a.quantita, dopo: dopo };
+      var m = { id: a.id, scatola: a.scatola, nome: a.nome, tipo: TIPI[r.tipo], variazione: tondo(dopo - a.quantita), prima: a.quantita, dopo: dopo };
+      if (ultimo) m.ultimo = true;
+      return m;
     });
   }
 
@@ -71,6 +75,8 @@ var InvLogica = (function () {
       return { id: a.id, scatola: a.scatola, nome: a.nome, tipo: TIPI.annullo, variazione: tondo(-m.variazione), prima: a.quantita, dopo: dopo };
     });
   }
+  /** Nota del movimento: "Ultimo pezzo" resta scritto nella storia. */
+  function notaDi(m, nota) { return m.ultimo ? 'Ultimo pezzo' + (nota ? ' · ' + nota : '') : nota || ''; }
   function annullabile(op) { return !/^(nuovo|modulo)-/.test(op); }
   function opAnnullo(op) { return 'annullo-' + op; }
 
@@ -160,5 +166,5 @@ var InvLogica = (function () {
       .map(function (c) { return riga(azione(cosa, nuovo, 'modificat'), c[1], valore(vecchio[c[0]]), valore(nuovo[c[0]])); });
   }
 
-  return { TIPI: TIPI, modifiche: modifiche, numero: numero, testo: testo, descrivi: descrivi, annullabile: annullabile, stato: stato, registra: registra, annulla: annulla, opAnnullo: opAnnullo, POSTI: POSTI, luogo: luogo, scatola: scatola, articolo: articolo };
+  return { TIPI: TIPI, modifiche: modifiche, numero: numero, testo: testo, descrivi: descrivi, annullabile: annullabile, stato: stato, registra: registra, annulla: annulla, opAnnullo: opAnnullo, notaDi: notaDi, POSTI: POSTI, luogo: luogo, scatola: scatola, articolo: articolo };
 })();
