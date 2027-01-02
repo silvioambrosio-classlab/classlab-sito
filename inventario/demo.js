@@ -1,25 +1,23 @@
 /* =====================================================================
    CLASSLAB · INVENTARIO — MODALITÀ PROVA (/inventario/?demo)
-   Scatole, materiali e quantità inventati. Tutto resta nel browser: nessuna
+   Mobili, zone, materiali e quantità inventati. Tutto resta nel browser: nessuna
    chiamata allo script. Ricaricando la pagina si riparte da capo.
    ===================================================================== */
 window.InventarioDemo = (function () {
   var L = InvLogica, IO = 'utente.prova@classlab.it';
   var luoghi = [{ codice: 'L01', nome: 'Laboratorio' }, { codice: 'L02', nome: 'Magazzino' }];
   var scatole = [
-    { codice: 'Z01', nome: 'Parete nord', area: '', luogo: 'L01', tipo: 'Zona' },
-    { codice: 'M01', nome: 'Mobile microscopia', area: '', luogo: 'L01', tipo: 'Mobile' },
-    { codice: 'S01', nome: 'Plastica da laboratorio', area: 'Z01', luogo: 'L01', tipo: 'Scatola' },
-    { codice: 'S02', nome: 'Vetrini e coloranti', area: 'M01', luogo: 'L01', tipo: 'Scatola' },
-    { codice: 'S03', nome: 'Protezione e pulizia', area: '', luogo: 'L02', tipo: 'Scatola' }
+    { codice: 'M01', nome: 'Armadio plastica', luogo: 'L01', tipo: 'Mobile' },
+    { codice: 'M02', nome: 'Mobile microscopia', luogo: 'L01', tipo: 'Mobile' },
+    { codice: 'Z01', nome: 'Parete nord', luogo: 'L02', tipo: 'Zona' }
   ];
   var articoli = [
-    ['A0001', 'S01', 'Eppendorf', 'pezzi', 240, 100], ['A0002', 'S01', 'Pipette Pasteur', 'pezzi', 62, 80],
-    ['A0003', 'S01', 'Puntali P10', 'scatole', 5, 2], ['A0004', 'S01', 'Falcon 15 mL', 'pezzi', 34, 20],
-    ['A0005', 'S01', 'Parafilm', 'rotoli', 1, 1], ['A0006', 'S02', 'Vetrini', 'pezzi', 150, 60],
-    ['A0007', 'S02', 'Vetrini coprioggetto', 'pezzi', 90, 100], ['A0008', 'S02', 'Blu di metilene', 'flaconi', 2, 1],
-    ['A0009', 'S02', 'Tamponi', 'pezzi', 0, 40], ['A0010', 'S03', 'Guanti taglia M', 'scatole', 4, 2],
-    ['A0011', 'S03', 'Guanti taglia S', 'scatole', 3, 2], ['A0012', 'S03', 'Carta assorbente', 'rotoli', 6, null]
+    ['A0001', 'M01', 'Eppendorf', 'pezzi', 240, 100], ['A0002', 'M01', 'Pipette Pasteur', 'pezzi', 62, 80],
+    ['A0003', 'M01', 'Puntali P10', 'scatole', 5, 2], ['A0004', 'M01', 'Falcon 15 mL', 'pezzi', 34, 20],
+    ['A0005', 'M01', 'Parafilm', 'rotoli', 1, 1], ['A0006', 'M02', 'Vetrini', 'pezzi', 150, 60],
+    ['A0007', 'M02', 'Vetrini coprioggetto', 'pezzi', 90, 100], ['A0008', 'M02', 'Blu di metilene', 'flaconi', 2, 1],
+    ['A0009', 'M02', 'Tamponi', 'pezzi', 0, 40], ['A0010', 'Z01', 'Guanti taglia M', 'scatole', 4, 2],
+    ['A0011', 'Z01', 'Guanti taglia S', 'scatole', 3, 2], ['A0012', 'Z01', 'Carta assorbente', 'rotoli', 6, null]
   ].map(function (a) { return { id: a[0], scatola: a[1], nome: a[2], unita: a[3], quantita: a[4], soglia: a[5], pezzi: null }; });
   var movimenti = [], log = [];
   var locali = window.INVENTARIO_LOCALE; // solo anteprima sul PC: dati veri messi da server.js, mai pubblicati
@@ -33,8 +31,8 @@ window.InventarioDemo = (function () {
   }
   if (locali) { luoghi = locali.luoghi || []; scatole = locali.scatole; articoli = locali.articoli; movimenti = locali.movimenti; log = locali.log || []; }
   else {
-  aggiungi('prova-vecchia-1', [{ id: 'A0009', scatola: 'S02', nome: 'Tamponi', tipo: 'Prelievo', variazione: -21, prima: 21, dopo: 0 }], 'Uscita Epiteliali', 'collega.prova@classlab.it', 50);
-  aggiungi('prova-vecchia-2', [{ id: 'A0010', scatola: 'S03', nome: 'Guanti taglia M', tipo: 'Carico', variazione: 3, prima: 1, dopo: 4 }], '', 'collega.prova@classlab.it', 26);
+  aggiungi('prova-vecchia-1', [{ id: 'A0009', scatola: 'M02', nome: 'Tamponi', tipo: 'Prelievo', variazione: -21, prima: 21, dopo: 0 }], 'Uscita Epiteliali', 'collega.prova@classlab.it', 50);
+  aggiungi('prova-vecchia-2', [{ id: 'A0010', scatola: 'Z01', nome: 'Guanti taglia M', tipo: 'Carico', variazione: 3, prima: 1, dopo: 4 }], '', 'collega.prova@classlab.it', 26);
   }
 
   function annota(righe) { righe.forEach(function (m) { log.unshift(Object.assign({ t: Date.now(), quando: adesso(), chi: IO }, m)); }); }
@@ -55,10 +53,9 @@ window.InventarioDemo = (function () {
       annota(L.modifiche('luogo', v, n));
       if (v) Object.assign(v, n); else luoghi.push(n); return tutto(); }); },
     salvaScatola: function (s) { return risposta(function () {
-      var n = L.scatola(scatole, luoghi, s, articoli), v = scatole.filter(function (x) { return x.codice === n.codice; })[0];
+      var n = L.scatola(scatole, luoghi, s), v = scatole.filter(function (x) { return x.codice === n.codice; })[0];
       annota(L.modifiche('scatola', v, n));
-      if (v) Object.assign(v, n); else scatole.push(n);
-      scatole.forEach(function (x) { if (x.area === n.codice) x.luogo = n.luogo; }); return tutto(); }); },
+      if (v) Object.assign(v, n); else scatole.push(n); return tutto(); }); },
     salvaArticolo: function (a) { return risposta(function () {
       var n = L.articolo(articoli, scatole, a), v = articoli.filter(function (x) { return x.id === n.id; })[0];
       annota(L.modifiche('articolo', v, n));
