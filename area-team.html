@@ -10,7 +10,11 @@
 <link rel="canonical" href="https://www.classlab.it/area-team.html">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
-<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="turni/icona-180.png?v=2">
+<link rel="manifest" href="area-team-app.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ClassLab">
 <link rel="preload" href="assets/fonts/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/style.css?v=12581f93">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -22,7 +26,8 @@
   .at-testa img{width:52px;height:52px;border-radius:50%;border:2px solid #fff;box-shadow:var(--ombra)}
   .at-testa h1{font-size:clamp(1.5rem,3.6vw,2rem);margin:0}
   .at-testa p{margin:2px 0 0;color:var(--grigio)}
-  .at-esci{margin-left:auto;background:none;border:1px solid var(--bordo);border-radius:999px;padding:8px 16px;font:inherit;font-size:.9rem;color:var(--grigio);cursor:pointer}
+  .at-azioni{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+  .at-esci{background:none;border:1px solid var(--bordo);border-radius:999px;padding:8px 16px;font:inherit;font-size:.9rem;color:var(--grigio);cursor:pointer}
   .at-esci:hover{border-color:var(--blu);color:var(--blu)}
   .at-griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
   .at-card{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--bordo);border-radius:20px;padding:24px;text-decoration:none;color:var(--testo);box-shadow:var(--ombra);transition:transform .15s,border-color .15s}
@@ -51,6 +56,7 @@
       <p>Accedi con il tuo account Google <strong>@classlab.it</strong>.</p>
       <div id="gbtn"></div>
       <p class="at-errore" id="at-errore" aria-live="polite"></p>
+      <button class="at-esci" type="button" data-installa hidden>Aggiungi alla schermata Home</button>
     </div>
 
     <!-- Strumenti -->
@@ -58,7 +64,10 @@
       <div class="at-testa">
         <img id="at-foto" alt="" hidden>
         <div><h1 id="at-ciao">Area team</h1><p id="at-mail"></p></div>
-        <button class="at-esci" id="at-esci" type="button">Esci</button>
+        <div class="at-azioni">
+          <button class="at-esci" type="button" data-installa hidden>Aggiungi alla schermata Home</button>
+          <button class="at-esci" id="at-esci" type="button">Esci</button>
+        </div>
       </div>
       <div class="at-griglia" id="at-griglia"></div>
     </div>
@@ -74,6 +83,7 @@
 <script src="turni/config.js"></script>
 <script src="assets/js/team-auth.js?v=bba1f888"></script>
 <script src="assets/js/area-team-dati.js?v=30161c04"></script>
+<script src="assets/js/installa-app.js?v=20270102"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
