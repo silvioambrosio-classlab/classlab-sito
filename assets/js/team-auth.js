@@ -16,11 +16,17 @@
      });
      TeamAuth.chiama("nomeFunzione", arg1, arg2)  → Promise con i dati
      TeamAuth.esci()
+   Dal 02/01/2027, solo nell'app salvata sulla schermata Home: il token di Google
+   (1 ora) viene scambiato con una sessione di 10 giorni creata dallo script dei
+   turni (creaSessione) e salvata in localStorage "classlabSessione". Sul
+   computer l'accesso resta di 1 ora. Su Android Chrome e l'app condividono la
+   memoria: la sessione vale anche in Chrome. "Esci" cancella tutto.
    Per cambiare il modo di accedere si modifica solo questo file.
    ===================================================================== */
 window.TeamAuth = (function () {
   var DOMINIO = "classlab.it";
   var CHIAVE = "turniToken"; // stessa sessione in tutte le pagine: un solo accesso
+  var CHIAVE_APP = "classlabSessione"; // sessione di 10 giorni dell'app salvata
   var token = null;
   var o = {};
 
@@ -34,17 +40,38 @@ window.TeamAuth = (function () {
   function dimentica() {
     token = null;
     try { sessionStorage.removeItem(CHIAVE); } catch (e) {}
+    try { localStorage.removeItem(CHIAVE_APP); } catch (e) {}
   }
   function login(msg) {
     if (o.onLogin) o.onLogin(msg || "");
     try { google.accounts.id.prompt(); } catch (e) {}
   }
+  function inApp() {
+    try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch (e) { return false; }
+  }
+  function eSessione(tok) { return String(tok || "").indexOf("cls1.") === 0; }
+  // Scambia il token di Google con la sessione di 10 giorni. Se non riesce, resta l'accesso di 1 ora.
+  function allunga() {
+    var google1h = token, api = (window.TURNI_CONFIG || {}).API_URL;
+    if (!api || !inApp() || eSessione(google1h)) return;
+    fetch(api, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ token: google1h, fn: "creaSessione", args: [] })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      // token cambiato nel frattempo = la persona è uscita o è rientrata: la sessione nuova non vale più
+      if (!j.ok || token !== google1h || !valido(j.dati.token)) return;
+      localStorage.setItem(CHIAVE_APP, j.dati.token);
+      token = j.dati.token;
+    }).catch(function () {});
+  }
   function onCredenziale(r) {
     var p = payload(r.credential);
     if (p.hd !== DOMINIO) { login("Puoi accedere solo con un account @" + DOMINIO + "."); return; }
     token = r.credential;
-    try { sessionStorage.setItem(CHIAVE, token); } catch (e) {}
+    if (!eSessione(token)) { try { sessionStorage.setItem(CHIAVE, token); } catch (e) {} }
     if (o.onAccesso) o.onAccesso(p, token);
+    allunga();
   }
 
   function avvia(opzioni) {
@@ -55,7 +82,8 @@ window.TeamAuth = (function () {
     google.accounts.id.initialize({ client_id: cid, callback: onCredenziale, hd: DOMINIO, auto_select: true, cancel_on_tap_outside: false });
     var b = document.getElementById(o.bottone || "gbtn");
     if (b) google.accounts.id.renderButton(b, { theme: "outline", size: "large", text: "signin_with", shape: "pill", locale: "it" });
-    var tok = null; try { tok = sessionStorage.getItem(CHIAVE); } catch (e) {}
+    var tok = null; try { tok = localStorage.getItem(CHIAVE_APP); } catch (e) {}
+    if (!valido(tok)) { try { tok = sessionStorage.getItem(CHIAVE); } catch (e) { tok = null; } }
     if (valido(tok)) onCredenziale({ credential: tok }); else login("");
   }
 
