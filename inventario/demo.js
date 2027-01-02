@@ -5,10 +5,11 @@
    ===================================================================== */
 window.InventarioDemo = (function () {
   var L = InvLogica, IO = 'utente.prova@classlab.it';
+  var luoghi = [{ codice: 'L01', nome: 'Laboratorio' }, { codice: 'L02', nome: 'Magazzino' }];
   var scatole = [
-    { codice: 'S01', nome: 'Plastica da laboratorio', posizione: 'Armadio, ripiano 1' },
-    { codice: 'S02', nome: 'Microscopia', posizione: 'Armadio, ripiano 2' },
-    { codice: 'S03', nome: 'Protezione e pulizia', posizione: 'Scaffalatura' }
+    { codice: 'S01', nome: 'Plastica da laboratorio', posizione: 'Parete nord', luogo: 'L01', tipo: 'Scatola' },
+    { codice: 'S02', nome: 'Mobile microscopia', posizione: 'Banco centrale', luogo: 'L01', tipo: 'Mobile' },
+    { codice: 'S03', nome: 'Protezione e pulizia', posizione: '', luogo: 'L02', tipo: 'Scatola' }
   ];
   var articoli = [
     ['A0001', 'S01', 'Eppendorf', 'pezzi', 240, 100], ['A0002', 'S01', 'Pipette Pasteur', 'pezzi', 62, 80],
@@ -28,7 +29,7 @@ window.InventarioDemo = (function () {
   function aggiungi(op, righe, nota, chi, meno) {
     righe.forEach(function (m) { movimenti.unshift(Object.assign({ op: op, t: Date.now() - (meno || 0) * 36e5, quando: adesso(meno), chi: chi || IO, nota: nota || '' }, m)); });
   }
-  if (locali) { scatole = locali.scatole; articoli = locali.articoli; movimenti = locali.movimenti; log = locali.log || []; }
+  if (locali) { luoghi = locali.luoghi || []; scatole = locali.scatole; articoli = locali.articoli; movimenti = locali.movimenti; log = locali.log || []; }
   else {
   aggiungi('prova-vecchia-1', [{ id: 'A0009', scatola: 'S02', nome: 'Tamponi', tipo: 'Prelievo', variazione: -21, prima: 21, dopo: 0 }], 'Uscita Epiteliali', 'collega.prova@classlab.it', 50);
   aggiungi('prova-vecchia-2', [{ id: 'A0010', scatola: 'S03', nome: 'Guanti taglia M', tipo: 'Carico', variazione: 3, prima: 1, dopo: 4 }], '', 'collega.prova@classlab.it', 26);
@@ -38,7 +39,7 @@ window.InventarioDemo = (function () {
   function risposta(f) {
     return new Promise(function (ok, ko) { setTimeout(function () { try { ok(JSON.parse(JSON.stringify(f()))); } catch (e) { ko(e); } }, 200); });
   }
-  function tutto() { return { scatole: scatole, articoli: articoli, movimenti: movimenti, totaleMovimenti: movimenti.length, log: log, totaleLog: log.length, utente: IO, gestore: true, urlFoglio: '', avvisi: [] }; }
+  function tutto() { return { luoghi: luoghi, scatole: scatole, articoli: articoli, movimenti: movimenti, totaleMovimenti: movimenti.length, log: log, totaleLog: log.length, utente: IO, gestore: true, urlFoglio: '', avvisi: [] }; }
   function scrivi(op, righe, nota) {
     righe.forEach(function (m) { articoli.filter(function (a) { return a.id === m.id; })[0].quantita = m.dopo; });
     aggiungi(op, righe, nota);
@@ -47,8 +48,12 @@ window.InventarioDemo = (function () {
     avvio: function () { return risposta(tutto); },
     registra: function (r) { return risposta(function () { if (!movimenti.some(function (m) { return m.op === r.op; })) scrivi(r.op, L.registra(articoli, r), r.nota); return tutto(); }); },
     annulla: function (op) { return risposta(function () { scrivi(L.opAnnullo(op), L.annulla(articoli, movimenti, op), ''); return tutto(); }); },
+    salvaLuogo: function (l) { return risposta(function () {
+      var n = L.luogo(luoghi, l), v = luoghi.filter(function (x) { return x.codice === n.codice; })[0];
+      annota(L.modifiche('luogo', v, n));
+      if (v) Object.assign(v, n); else luoghi.push(n); return tutto(); }); },
     salvaScatola: function (s) { return risposta(function () {
-      var n = L.scatola(scatole, s), v = scatole.filter(function (x) { return x.codice === n.codice; })[0];
+      var n = L.scatola(scatole, luoghi, s), v = scatole.filter(function (x) { return x.codice === n.codice; })[0];
       annota(L.modifiche('scatola', v, n));
       if (v) Object.assign(v, n); else scatole.push(n); return tutto(); }); },
     salvaArticolo: function (a) { return risposta(function () {

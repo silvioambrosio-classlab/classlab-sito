@@ -61,6 +61,7 @@
   input[type=text],input[type=search],select{width:100%;border:1px solid #c3cedb;border-radius:10px;background:#fff;color:var(--ink);padding:11px 12px;font-size:16px}
   label.campo{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
 
+  .luogo{margin-top:26px} .luogo .testa{align-items:center} .area{font-size:13px;font-weight:600;color:var(--testo);margin:14px 0 -8px}
   .lista{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin:14px 0 0;padding:0;list-style:none}
   .lista>li{border-top:1px solid var(--line)} .lista>li:first-child{border-top:0}
   .scatola{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;width:100%;padding:14px;background:none;border:0;text-align:left}
@@ -146,15 +147,17 @@
 <script src="../turni/config.js"></script>
 <script src="config.js?v=1"></script>
 <script src="../assets/js/team-auth.js?v=bba1f888"></script>
-<script src="logica.js?v=2"></script>
+<script src="logica.js?v=3"></script>
 <script src="qr.js?v=1"></script>
-<script src="demo.js?v=2"></script>
+<script src="demo.js?v=3"></script>
 <script>
 /* =====================================================================
    CLASSLAB · INVENTARIO DELLA SEDE
    ---------------------------------------------------------------------
-   Ogni scatola ha un QR con l'indirizzo /inventario/?s=S01. Inquadrandolo
-   si apre la scatola: si scrive quanto si prende, si aggiunge o si conta.
+   Ogni luogo (Laboratorio) contiene scatole e mobili, divisi per area.
+   Ogni scatola o mobile ha un QR con l'indirizzo /inventario/?s=S01; il
+   luogo non ha QR. Nel codice "scatola" = contenitore, scatola o mobile.
+   Inquadrando il QR si apre il contenitore: si scrive quanto si prende, si aggiunge o si conta.
    Solo per Silvio, Giulio, info@ e Davide: il controllo vero lo fa lo
    script "ClassLab - Inventario" (CONFIG.PERSONE).
    Dati: foglio "ClassLab - Inventario" in Drive › ClassLab – Gestione.
@@ -171,6 +174,14 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const n = L.testo;
 const contiene = a => S.d.articoli.filter(x => x.scatola === a).sort((x, y) => x.nome.localeCompare(y.nome, 'it'));
 const scatola = c => S.d.scatole.find(x => x.codice === c);
+const luogo = c => S.d.luoghi.find(x => x.codice === c);
+/** "Laboratorio · Parete nord" */
+const dove = s => [(luogo(s.luogo) || { nome: 'Luogo non indicato' }).nome, s.posizione].filter(Boolean).join(' · ');
+const perNome = (a, b) => a.nome.localeCompare(b.nome, 'it', { numeric: true }); // "Scatola 2" prima di "Scatola 10"
+/** I luoghi con i loro contenitori. In fondo, se serve, quelli senza luogo. */
+const gruppi = () => [...[...S.d.luoghi].sort(perNome), { codice: '', nome: 'Luogo non indicato' }]
+  .map(l => ({ l, s: S.d.scatole.filter(x => x.luogo === l.codice).sort(perNome) })).filter(g => g.l.codice || g.s.length);
+const scelte = (attuale, prima) => (prima || '') + gruppi().filter(g => g.s.length).map(g => `<optgroup label="${esc(g.l.nome)}">${g.s.map(s => `<option value="${s.codice}"${s.codice === attuale ? ' selected' : ''}>${s.codice} · ${esc(s.nome)}</option>`).join('')}</optgroup>`).join('');
 const daComprare = () => S.d.articoli.filter(a => L.stato(a) !== 'ok').sort((a, b) => a.quantita - b.quantita || a.nome.localeCompare(b.nome, 'it'));
 const nomeDa = e => String(e).split('@')[0].split('.').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
 const segno = a => ({ finito: '<span class="segno finito">Finito</span>', basso: '<span class="segno basso">Da comprare</span>', ok: '' }[L.stato(a)]);
@@ -210,13 +221,13 @@ function azzera() { S.modifica = false; S.q = {}; S.nota = ''; S.op = ''; S.sosp
 function disegna() {
   if (S.vista === 'etichette' && !S.d.gestore) S.vista = 'scatole'; // le etichette sono solo per i gestori (CONFIG.GESTORI nello script)
   const c = daComprare().length;
-  $('tabs').innerHTML = [['scatole', 'Scatole'], ['comprare', 'Da comprare' + (c ? ' (' + c + ')' : '')], ['log', 'Log'], ...(S.d.gestore ? [['etichette', 'Etichette']] : [])]
+  $('tabs').innerHTML = [['scatole', 'Luoghi'], ['comprare', 'Da comprare' + (c ? ' (' + c + ')' : '')], ['log', 'Log'], ...(S.d.gestore ? [['etichette', 'Etichette']] : [])]
     .map(([k, t]) => `<button type="button" onclick="vai('${k}')"${S.vista === k ? ' aria-current="page"' : ''}>${t}</button>`).join('');
   const avvisi = S.d.avvisi.length ? `<div class="avviso nostampa"><b>Righe del foglio da correggere</b><ul>${S.d.avvisi.map(a => '<li>' + esc(a) + '</li>').join('')}</ul></div>` : '';
   $('main').innerHTML = avvisi + (S.scatola ? vistaScatola() : { scatole: vistaScatole, comprare: vistaComprare, log: vistaLog, etichette: vistaEtichette }[S.vista]());
 }
 
-/* ---------- elenco delle scatole e ricerca ---------- */
+/* ---------- luoghi, contenitori e ricerca ---------- */
 function vistaScatole() {
   return `<label class="campo" for="cerca" style="margin-top:0">Cerca un materiale</label>
     <input type="search" id="cerca" value="${esc(S.cerca)}" oninput="S.cerca=this.value;$('trovati').innerHTML=trovati()"><div id="trovati">${trovati()}</div>`;
@@ -226,15 +237,19 @@ function trovati() {
   if (q) {
     const r = S.d.articoli.filter(a => a.nome.toLowerCase().includes(q));
     return `<ul class="lista">${r.map(a => `<li><button type="button" class="scatola" onclick="vai('scatole','${a.scatola}')"><span class="cod">${a.scatola}</span>
-      <span><b>${esc(a.nome)}</b>${esc(L.descrivi(a))} · ${esc(scatola(a.scatola).nome)}</span>${segno(a)}</button></li>`).join('') || '<li class="vuoto">Nessun materiale con questo nome.</li>'}</ul>`;
+      <span><b>${esc(a.nome)}</b>${esc(L.descrivi(a))}<span class="muted small" style="display:block">${esc(scatola(a.scatola).nome)} · ${esc(dove(scatola(a.scatola)))}</span></span>${segno(a)}</button></li>`).join('') || '<li class="vuoto">Nessun materiale con questo nome.</li>'}</ul>`;
   }
-  return `<ul class="lista">${S.d.scatole.map(s => {
+  const riga = s => {
     const m = contiene(s.codice), b = m.filter(a => L.stato(a) !== 'ok').length;
     return `<li><button type="button" class="scatola" onclick="vai('scatole','${s.codice}')"><span class="cod">${s.codice}</span>
-      <span><b>${esc(s.nome)}</b><span class="muted small">${esc(s.posizione || 'Posizione non indicata')} · ${m.length} ${m.length === 1 ? 'materiale' : 'materiali'}</span></span>
+      <span><b>${esc(s.nome)}</b><span class="muted small">${s.tipo} · ${m.length} ${m.length === 1 ? 'materiale' : 'materiali'}</span></span>
       ${b ? `<span class="segno basso">${b} da comprare</span>` : ''}</button></li>`;
-  }).join('') || '<li class="vuoto">Nessuna scatola. Crea la prima.</li>'}</ul>
-  <div class="azioni"><button type="button" class="btn" onclick="modScatola('')">Aggiungi una scatola</button>
+  };
+  const aree = l => [...new Set(l.map(s => s.posizione))].sort((a, b) => !a - !b || a.localeCompare(b, 'it', { numeric: true })); // senza area in fondo
+  return `${gruppi().map(g => `<section class="luogo"><div class="testa"><h2>${esc(g.l.nome)}</h2>${g.l.codice ? `<button type="button" class="btn link" aria-label="Modifica il luogo ${esc(g.l.nome)}" onclick="modLuogo('${g.l.codice}')">Modifica</button>` : ''}</div>
+    ${aree(g.s).map(a => `<p class="area">${a ? 'Area: ' + esc(a) : 'Area non indicata'}</p><ul class="lista">${g.s.filter(s => s.posizione === a).map(riga).join('')}</ul>`).join('') || '<ul class="lista"><li class="vuoto">Nessuna scatola e nessun mobile in questo luogo.</li></ul>'}
+    ${g.l.codice ? `<div class="azioni"><button type="button" class="btn" onclick="modScatola('','${g.l.codice}')">Aggiungi una scatola o un mobile</button></div>` : ''}</section>`).join('') || '<ul class="lista"><li class="vuoto">Nessun luogo. Crea il primo.</li></ul>'}
+  <div class="azioni" style="margin-top:30px"><button type="button" class="btn" onclick="modLuogo('')">Aggiungi un luogo</button>
   ${S.d.urlFoglio ? `<a class="btn" style="text-decoration:none" href="${esc(S.d.urlFoglio)}" target="_blank" rel="noopener">Apri il foglio Google</a>` : ''}</div>`;
 }
 
@@ -242,14 +257,14 @@ function trovati() {
 const MODI = { prelievo: ['Prendo', 'Registra il prelievo'], carico: ['Aggiungo', 'Registra il carico'], conta: ['Conto', 'Registra la conta'] };
 function vistaScatola() {
   const s = scatola(S.scatola);
-  if (!s) return `<div class="avviso">La scatola <b>${esc(S.scatola)}</b> non esiste nell'inventario.</div><button type="button" class="btn" onclick="vai('scatole')">Vedi tutte le scatole</button>`;
+  if (!s) return `<div class="avviso">Il contenitore <b>${esc(S.scatola)}</b> non esiste nell'inventario.</div><button type="button" class="btn" onclick="vai('scatole')">Vedi tutti i luoghi</button>`;
   const m = contiene(s.codice);
-  return `<div class="testa"><div><h2>${s.codice} · ${esc(s.nome)}</h2><span class="muted">${esc(s.posizione || 'Posizione non indicata')}</span></div>
+  return `<div class="testa"><div><h2>${s.codice} · ${esc(s.nome)}</h2><span class="muted">${esc(s.tipo)} · ${esc(dove(s))}</span></div>
       <button type="button" class="btn link" onclick="modScatola('${s.codice}')">Modifica</button></div>
     ${S.sospesa ? `<div class="avviso bad" style="margin:14px 0 0"><b>Connessione interrotta.</b> Non so se la registrazione è arrivata. Premi di nuovo il pulsante in basso: se era già arrivata, non viene contata due volte.</div>` : ''}
     <div class="modi" role="group" aria-label="Cosa fai">${Object.keys(MODI).map(k => `<button type="button" aria-pressed="${S.tipo === k}" ${S.sospesa ? 'disabled' : ''} onclick="modo('${k}')">${MODI[k][0]}</button>`).join('')}</div>
-    ${S.tipo === 'conta' ? '<p class="small muted" style="margin:10px 0 0">Scrivi quanti ne vedi ora nella scatola. Lascia vuoti i materiali che non conti.</p>' : ''}
-    <ul class="lista">${m.map(a => `<li class="mat" id="m-${a.id}">${corpo(a)}</li>`).join('') || '<li class="vuoto">La scatola è vuota.</li>'}</ul>
+    ${S.tipo === 'conta' ? '<p class="small muted" style="margin:10px 0 0">Scrivi quanti ne vedi ora nel contenitore. Lascia vuoti i materiali che non conti.</p>' : ''}
+    <ul class="lista">${m.map(a => `<li class="mat" id="m-${a.id}">${corpo(a)}</li>`).join('') || '<li class="vuoto">Nessun materiale qui dentro.</li>'}</ul>
     <div class="azioni"><button type="button" class="btn" onclick="modArticolo('')">Aggiungi un materiale</button>${m.length ? `<button type="button" class="btn" aria-pressed="${!!S.modifica}" onclick="S.modifica=!S.modifica;ridisegna()">${S.modifica ? 'Fine modifiche' : 'Modifica i materiali'}</button>` : ''}</div>
     <div class="piede" id="piede">${piede()}</div>`;
 }
@@ -267,7 +282,7 @@ function modo(k) { S.tipo = k; S.q = {}; S.op = ''; disegna(); }
 function passo(id, d) {
   const a = S.d.articoli.find(x => x.id === id), ora = L.numero(S.q[id]);
   let v = (ora === null ? (S.tipo === 'conta' ? a.quantita : 0) : ora) + d;
-  if (S.tipo === 'prelievo' && v > a.quantita) { v = a.quantita; toast('Nella scatola risultano ' + L.descrivi(a) + '. Se ne vedi di più, usa «Conto».'); }
+  if (S.tipo === 'prelievo' && v > a.quantita) { v = a.quantita; toast('Nel contenitore risultano ' + L.descrivi(a) + '. Se ne vedi di più, usa «Conto».'); }
   v = Math.max(0, v);
   scriviQ(id, v === 0 && S.tipo !== 'conta' ? '' : n(v));
   document.querySelector('#m-' + id + ' input').value = S.q[id] == null ? '' : S.q[id];
@@ -300,26 +315,26 @@ function vistaComprare() {
   const r = daComprare();
   return `<h2>Da comprare</h2><p class="muted" style="margin:4px 0 0">Materiali finiti, oppure arrivati alla scorta minima.</p>
     <ul class="lista">${r.map(a => `<li><button type="button" class="scatola" onclick="vai('scatole','${a.scatola}')"><span class="cod">${a.scatola}</span>
-      <span><b>${esc(a.nome)}</b><span class="small">Restano ${esc(L.descrivi(a))}${a.soglia != null ? ' · scorta minima ' + n(a.soglia) : ''}</span></span>${L.stato(a) === 'finito' ? '<span class="segno finito">Finito</span>' : ''}</button></li>`).join('') || '<li class="vuoto">Niente da comprare.</li>'}</ul>
+      <span><b>${esc(a.nome)}</b><span class="small muted" style="display:block">${esc(scatola(a.scatola).nome)} · ${esc(dove(scatola(a.scatola)))}</span><span class="small">Restano ${esc(L.descrivi(a))}${a.soglia != null ? ' · scorta minima ' + n(a.soglia) : ''}</span></span>${L.stato(a) === 'finito' ? '<span class="segno finito">Finito</span>' : ''}</button></li>`).join('') || '<li class="vuoto">Niente da comprare.</li>'}</ul>
     ${r.length ? '<div class="azioni"><button type="button" class="btn prim" onclick="copiaLista()">Copia l\'elenco</button></div>' : ''}`;
 }
 function copiaLista() {
-  const t = 'Da comprare per la sede:\n' + daComprare().map(a => '- ' + a.nome + ' (restano ' + L.descrivi(a) + ', scatola ' + a.scatola + ')').join('\n');
+  const t = 'Da comprare per la sede:\n' + daComprare().map(a => '- ' + a.nome + ' (restano ' + L.descrivi(a) + ', ' + a.scatola + ' ' + scatola(a.scatola).nome + ', ' + dove(scatola(a.scatola)) + ')').join('\n');
   navigator.clipboard.writeText(t).then(() => toast('Elenco copiato'), () => toast('Copia non riuscita: il browser la blocca.'));
 }
 
-/* ---------- log: quantità (scheda "Movimenti") e modifiche a scatole e materiali (scheda "Log") ---------- */
+/* ---------- log: quantità (scheda "Movimenti") e modifiche a luoghi, contenitori e materiali (scheda "Log") ---------- */
 function vistaLog() {
   const D = S.d, log = D.log || [], ordina = x => [...x].sort((a, b) => a.localeCompare(b, 'it'));
   const tutte = [...D.movimenti, ...log].sort((a, b) => (b.t || 0) - (a.t || 0));
   const persone = ordina(new Set(tutte.map(m => m.chi))), nomi = ordina(new Set([...D.movimenti, ...log.filter(m => /^A/.test(m.codice))].map(m => m.nome)));
-  const r = tutte.filter(m => (!S.fChi || m.chi === S.fChi) && (!S.fMat || m.nome === S.fMat) && (!S.fScatola || m.scatola === S.fScatola || (m.campo === 'Scatola' && m.prima === S.fScatola)));
+  const r = tutte.filter(m => (!S.fChi || m.chi === S.fChi) && (!S.fMat || m.nome === S.fMat) && (!S.fScatola || m.scatola === S.fScatola || (/^(Scatola|Contenitore)$/.test(m.campo) && m.prima === S.fScatola)));
   const annullate = new Set(D.movimenti.filter(m => m.tipo === L.TIPI.annullo).map(m => m.op)), visti = new Set();
   const menu = (campo, etichetta, tutti, voci) => `<select aria-label="${etichetta}" onchange="S.${campo}=this.value;disegna()"><option value="">${tutti}</option>${voci.map(([v, t]) => `<option value="${esc(v)}"${S[campo] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const parziale = D.totaleMovimenti > D.movimenti.length || D.totaleLog > log.length;
-  return `<div class="filtri">${menu('fChi', 'Persona', 'Tutte le persone', persone.map(x => [x, nomeDa(x)]))}${menu('fScatola', 'Scatola', 'Tutte le scatole', D.scatole.map(s => [s.codice, s.codice + ' · ' + s.nome]))}${menu('fMat', 'Materiale', 'Tutti i materiali', nomi.map(x => [x, x]))}</div>
+  return `<div class="filtri">${menu('fChi', 'Persona', 'Tutte le persone', persone.map(x => [x, nomeDa(x)]))}<select aria-label="Contenitore" onchange="S.fScatola=this.value;disegna()">${scelte(S.fScatola, '<option value="">Tutti i contenitori</option>')}</select>${menu('fMat', 'Materiale', 'Tutti i materiali', nomi.map(x => [x, x]))}</div>
     <ul class="lista">${r.map(m => {
-      const chi = `${esc(m.quando)} · <b>${esc(nomeDa(m.chi))}</b> · ${esc(m.scatola)}`;
+      const chi = `${esc(m.quando)} · <b>${esc(nomeDa(m.chi))}</b>${m.scatola ? ' · ' + esc(m.scatola) : ''}`;
       if (m.azione) return `<li class="mov"><div style="grid-column:1/-1"><b style="color:var(--ink)">${esc(m.nome)}</b> <span class="small">${esc(m.azione)}</span></div>
         <div class="small" style="grid-column:1/-1">${m.campo ? esc(m.campo) + ': da ' + (m.prima ? '«' + esc(m.prima) + '»' : 'vuoto') + ' a ' + (m.dopo ? '«' + esc(m.dopo) + '»' : 'vuoto') : esc(m.dopo)}</div>
         <div class="small muted" style="grid-column:1/-1">${chi}</div></li>`;
@@ -339,9 +354,10 @@ function chiediAnnulla(op) {
 
 /* ---------- etichette ---------- */
 function vistaEtichette() {
-  return `<div class="nostampa"><div class="testa"><h2>Etichette QR</h2><button type="button" class="btn prim" onclick="print()" ${S.d.scatole.length ? '' : 'disabled'}>Stampa</button></div>
-    <p class="muted" style="margin:4px 0 0">Una per scatola. Se cambi nome o posizione, il QR resta valido.</p></div>
-    <div class="etichette">${S.d.scatole.map(s => `<div class="et">${ClassLabQR.svg(INDIRIZZO + s.codice)}<div><div class="c">${s.codice}</div><div class="nome">${esc(s.nome)}</div><div class="pos">${esc(s.posizione)}</div></div></div>`).join('')}</div>`;
+  const r = gruppi().flatMap(g => g.s).filter(L.haEtichetta);
+  return `<div class="nostampa"><div class="testa"><h2>Etichette QR</h2><button type="button" class="btn prim" onclick="print()" ${r.length ? '' : 'disabled'}>Stampa</button></div>
+    <p class="muted" style="margin:4px 0 0">Una per ogni scatola e per ogni mobile. Se cambi nome, area o luogo, il QR resta valido.</p></div>
+    <div class="etichette">${r.map(s => `<div class="et">${ClassLabQR.svg(INDIRIZZO + s.codice)}<div><div class="c">${s.codice}</div><div class="nome">${esc(s.nome)}</div><div class="pos">${esc(dove(s))}</div></div></div>`).join('')}</div>`;
 }
 
 /* ---------- finestre ---------- */
@@ -357,18 +373,32 @@ function finestra(html, si, fai, no) {
 }
 function avviso(t, m) { finestra(`<h3>${esc(t)}</h3><p>${esc(m)}</p>`, 'Ok'); }
 const campo = (id, t, v, extra) => `<label class="campo" for="${id}">${t}</label><input type="text" id="${id}" value="${esc(v)}" autocomplete="off" ${extra || ''}>`;
-function modScatola(codice) {
-  const s = scatola(codice) || { nome: '', posizione: '' };
-  finestra(`<h3>${codice ? 'Modifica ' + codice : 'Nuova scatola'}</h3>${campo('sNome', 'Nome', s.nome, 'maxlength="60"')}${campo('sPos', 'Posizione', s.posizione, 'maxlength="80"')}`, 'Salva', async () => {
-    const x = { codice, nome: $('sNome').value, posizione: $('sPos').value }; L.scatola(S.d.scatole, x);
-    const e = await scrivi('salvaScatola', x); if (e) throw e; toast('Scatola salvata');
+function modLuogo(codice) {
+  const l = luogo(codice) || { nome: '' };
+  finestra(`<h3>${codice ? 'Modifica il luogo' : 'Nuovo luogo'}</h3>${campo('lNome', 'Nome (per esempio: Laboratorio)', l.nome, 'maxlength="60"')}`, 'Salva', async () => {
+    const x = { codice, nome: $('lNome').value }; L.luogo(S.d.luoghi, x);
+    const e = await scrivi('salvaLuogo', x); if (e) throw e; toast('Luogo salvato');
   }, 'Chiudi');
 }
+function modScatola(codice, nelLuogo) {
+  const s = scatola(codice) || { nome: '', posizione: '', luogo: nelLuogo || '', tipo: L.CONTENITORI[0] };
+  const voci = (tutte, attuale) => tutte.map(([v, t]) => `<option value="${esc(v)}"${v === attuale ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  finestra(`<h3>${codice ? 'Modifica ' + codice : 'Nuova scatola o nuovo mobile'}</h3>
+    <label class="campo" for="sTipo">Tipo</label><select id="sTipo">${voci(L.CONTENITORI.map(t => [t, t === 'Senza contenitore' ? t + ' (niente QR)' : t]), s.tipo)}</select>
+    ${campo('sNome', 'Nome o numero', s.nome, 'maxlength="60"')}
+    <label class="campo" for="sLuogo">Luogo</label><select id="sLuogo" onchange="$('aree').innerHTML=aree(this.value)">${s.luogo ? '' : '<option value="">Scegli il luogo</option>'}${voci([...S.d.luoghi].sort(perNome).map(l => [l.codice, l.nome]), s.luogo)}</select>
+    ${campo('sPos', 'Area del luogo (per esempio: Parete nord)', s.posizione, 'maxlength="80" list="aree"')}<datalist id="aree">${aree(s.luogo)}</datalist>`, 'Salva', async () => {
+    const x = { codice, nome: $('sNome').value, posizione: $('sPos').value, luogo: $('sLuogo').value, tipo: $('sTipo').value }; L.scatola(S.d.scatole, S.d.luoghi, x);
+    const e = await scrivi('salvaScatola', x); if (e) throw e; toast(x.tipo === 'Mobile' ? 'Mobile salvato' : x.tipo === 'Scatola' ? 'Scatola salvata' : 'Salvato');
+  }, 'Chiudi');
+}
+/** Aree già usate in un luogo: la pagina le propone, così lo stesso nome si scrive sempre uguale. */
+function aree(l) { return [...new Set(S.d.scatole.filter(s => s.luogo === l && s.posizione).map(s => s.posizione))].sort().map(a => `<option value="${esc(a)}"></option>`).join(''); }
 function modArticolo(id) {
   const a = S.d.articoli.find(x => x.id === id) || { nome: '', unita: 'pezzi', pezzi: null, soglia: null, scatola: S.scatola };
   finestra(`<h3>${id ? 'Modifica il materiale' : 'Nuovo materiale'}</h3>${campo('aNome', 'Nome', a.nome, 'maxlength="80"')}${campo('aUni', 'Unità con cui si conta (pezzi, confezioni, rotoli…)', a.unita, 'maxlength="20"')}${campo('aPez', 'Pezzi in ogni confezione (se serve)', a.pezzi == null ? '' : n(a.pezzi), 'inputmode="decimal"')}
     ${id ? '' : campo('aQ', 'Quantità presente ora', '', 'inputmode="decimal"')}${campo('aSog', 'Scorta minima: a questa quantità va in «Da comprare»', a.soglia == null ? '' : n(a.soglia), 'inputmode="decimal"')}
-    <label class="campo" for="aSc">Scatola</label><select id="aSc">${S.d.scatole.map(s => `<option value="${s.codice}"${s.codice === a.scatola ? ' selected' : ''}>${s.codice} · ${esc(s.nome)}</option>`).join('')}</select>`, 'Salva', async () => {
+    <label class="campo" for="aSc">Scatola o mobile</label><select id="aSc">${scelte(a.scatola)}</select>`, 'Salva', async () => {
     const x = { id, nome: $('aNome').value, unita: $('aUni').value, pezzi: $('aPez').value, soglia: $('aSog').value, scatola: $('aSc').value, quantita: id ? '' : $('aQ').value };
     L.articolo(S.d.articoli, S.d.scatole, x);
     const e = await scrivi('salvaArticolo', x); if (e) throw e;
@@ -382,7 +412,7 @@ if (DEMO) {
 } else if (!API) {
   $('negatoMsg').textContent = "L'inventario non è ancora collegato al foglio."; mostra('negato');
 } else {
-  if (S.scatola) $('loginTesto').innerHTML = 'Accedi con il tuo account <b>@classlab.it</b> per aprire la scatola <b>' + esc(S.scatola) + '</b>.';
+  if (S.scatola) $('loginTesto').innerHTML = 'Accedi con il tuo account <b>@classlab.it</b> per aprire il contenitore <b>' + esc(S.scatola) + '</b>.';
   TeamAuth.avvia({ api: API,
     onLogin: m => { mostra('login'); $('loginErr').textContent = m || ''; },
     onAccesso: p => { $('who').innerHTML = '<span>' + esc(p.email) + '</span><button type="button" onclick="TeamAuth.esci()">Esci</button>'; carica(); },

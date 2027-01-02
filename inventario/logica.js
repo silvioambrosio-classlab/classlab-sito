@@ -43,13 +43,13 @@ var InvLogica = (function () {
     if (!righe.length || righe.length > 200) throw new Error('Scegli almeno un materiale.');
     return righe.map(function (x) {
       var a = articoli.filter(function (y) { return y.id === x.id && y.scatola === r.scatola; })[0];
-      if (!a) throw new Error('Un materiale non è più in questa scatola: ricarica la pagina.');
+      if (!a) throw new Error('Un materiale non è più in questo contenitore: ricarica la pagina.');
       if (visti[a.id]) throw new Error('Materiale ripetuto: ' + a.nome + '.');
       visti[a.id] = true;
       var q = numero(x.q);
       if (q === null || (r.tipo !== 'conta' && q === 0)) throw new Error('Quantità non valida per ' + a.nome + '.');
       if (r.tipo === 'prelievo' && q > a.quantita) {
-        throw new Error(a.nome + ': nella scatola risultano ' + testo(a.quantita) + '. Se ne vedi di più, registra prima una conta.');
+        throw new Error(a.nome + ': nel contenitore risultano ' + testo(a.quantita) + '. Se ne vedi di più, registra prima una conta.');
       }
       var dopo = tondo(r.tipo === 'conta' ? q : r.tipo === 'carico' ? a.quantita + q : a.quantita - q);
       return { id: a.id, scatola: a.scatola, nome: a.nome, tipo: TIPI[r.tipo], variazione: tondo(dopo - a.quantita), prima: a.quantita, dopo: dopo };
@@ -90,14 +90,30 @@ var InvLogica = (function () {
   }
   function uguale(a, b) { return String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
 
-  /** Controlla una scatola da salvare. Senza codice = nuova. */
-  function scatola(tutte, s) {
+  /** Tipi di contenitore. "Senza contenitore" = materiali ancora da dividere: non ha etichetta QR. */
+  var CONTENITORI = ['Scatola', 'Mobile', 'Senza contenitore'];
+  function haEtichetta(s) { return s.tipo !== CONTENITORI[2]; }
+
+  /** Controlla un luogo da salvare (per esempio "Laboratorio"). Senza codice = nuovo. Il luogo non ha QR. */
+  function luogo(tutti, l) {
+    var vecchio = l.codice ? tutti.filter(function (x) { return x.codice === l.codice; })[0] : null;
+    if (l.codice && !vecchio) throw new Error('Luogo non trovato: ricarica la pagina.');
+    var nome = campo(l.nome, 60, 'il nome del luogo', true);
+    if (tutti.some(function (x) { return uguale(x.nome, nome) && x !== vecchio; })) throw new Error('Esiste già un luogo con questo nome.');
+    return { codice: vecchio ? vecchio.codice : prossimo(tutti.map(function (x) { return x.codice; }), 'L', 2), nome: nome };
+  }
+
+  /** Controlla un contenitore (scatola o mobile) da salvare. Senza codice = nuovo. posizione = area dentro il luogo. */
+  function scatola(tutte, luoghi, s) {
     var vecchia = s.codice ? tutte.filter(function (x) { return x.codice === s.codice; })[0] : null;
-    if (s.codice && !vecchia) throw new Error('Scatola non trovata: ricarica la pagina.');
-    var nome = campo(s.nome, 60, 'il nome della scatola', true);
-    if (tutte.some(function (x) { return uguale(x.nome, nome) && x !== vecchia; })) throw new Error('Esiste già una scatola con questo nome.');
+    if (s.codice && !vecchia) throw new Error('Contenitore non trovato: ricarica la pagina.');
+    var nome = campo(s.nome, 60, 'il nome o il numero del contenitore', true);
+    if (!luoghi.some(function (x) { return x.codice === s.luogo; })) throw new Error('Scegli il luogo del contenitore.');
+    var tipo = s.tipo || CONTENITORI[0];
+    if (CONTENITORI.indexOf(tipo) < 0) throw new Error('Tipo di contenitore non valido.');
+    if (tutte.some(function (x) { return x.luogo === s.luogo && uguale(x.nome, nome) && x !== vecchia; })) throw new Error('In questo luogo esiste già un contenitore con questo nome.');
     return { codice: vecchia ? vecchia.codice : prossimo(tutte.map(function (x) { return x.codice; }), 'S', 2),
-      nome: nome, posizione: campo(s.posizione, 80, 'la posizione', false) };
+      nome: nome, posizione: campo(s.posizione, 80, "l'area", false), luogo: s.luogo, tipo: tipo };
   }
 
   /** Controlla un materiale da salvare. La quantità si scrive solo alla creazione: poi cambia con i movimenti.
@@ -105,9 +121,9 @@ var InvLogica = (function () {
   function articolo(tutti, scatole, a, usati) {
     var vecchio = a.id ? tutti.filter(function (x) { return x.id === a.id; })[0] : null;
     if (a.id && !vecchio) throw new Error('Materiale non trovato: ricarica la pagina.');
-    if (!scatole.some(function (x) { return x.codice === a.scatola; })) throw new Error('Scatola non trovata: ricarica la pagina.');
+    if (!scatole.some(function (x) { return x.codice === a.scatola; })) throw new Error('Contenitore non trovato: ricarica la pagina.');
     var nome = campo(a.nome, 80, 'il nome del materiale', true);
-    if (tutti.some(function (x) { return x.scatola === a.scatola && uguale(x.nome, nome) && x !== vecchio; })) throw new Error('Questa scatola contiene già ' + nome + '.');
+    if (tutti.some(function (x) { return x.scatola === a.scatola && uguale(x.nome, nome) && x !== vecchio; })) throw new Error('Questo contenitore ha già ' + nome + '.');
     var senzaSoglia = String(a.soglia == null ? '' : a.soglia).trim() === '', soglia = senzaSoglia ? null : numero(a.soglia);
     if (!senzaSoglia && soglia === null) throw new Error('La scorta minima deve essere un numero.');
     var senzaPezzi = String(a.pezzi == null ? '' : a.pezzi).trim() === '', pezzi = senzaPezzi ? null : numero(a.pezzi);
@@ -121,22 +137,24 @@ var InvLogica = (function () {
   }
 
   var CAMPI = {
-    scatola: [['nome', 'Nome'], ['posizione', 'Posizione']],
-    articolo: [['nome', 'Nome'], ['scatola', 'Scatola'], ['unita', 'Unità'], ['pezzi', 'Pezzi per confezione'], ['soglia', 'Scorta minima']]
+    luogo: [['nome', 'Nome']],
+    scatola: [['nome', 'Nome'], ['tipo', 'Tipo'], ['luogo', 'Luogo'], ['posizione', 'Area']],
+    articolo: [['nome', 'Nome'], ['scatola', 'Contenitore'], ['unita', 'Unità'], ['pezzi', 'Pezzi per confezione'], ['soglia', 'Scorta minima']]
   };
-  /** Righe del log per una scatola o un materiale salvato: una per ogni campo cambiato, una sola se è nuovo, nessuna se è uguale. */
+  var NOMI = { luogo: 'Luogo', scatola: 'Contenitore', articolo: 'Materiale' };
+  /** Righe del log per un luogo, un contenitore o un materiale salvato: una per ogni campo cambiato, una sola se è nuovo, nessuna se è uguale. */
   function modifiche(cosa, vecchio, nuovo) {
     var valore = function (x) { return x == null ? '' : typeof x === 'number' ? testo(x) : String(x); };
     var riga = function (azione, campo, prima, dopo) {
-      return { azione: azione, scatola: cosa === 'scatola' ? nuovo.codice : nuovo.scatola, codice: nuovo.codice || nuovo.id, nome: nuovo.nome, campo: campo, prima: prima, dopo: dopo };
+      return { azione: azione, scatola: cosa === 'luogo' ? '' : cosa === 'scatola' ? nuovo.codice : nuovo.scatola, codice: nuovo.codice || nuovo.id, nome: nuovo.nome, campo: campo, prima: prima, dopo: dopo };
     };
     if (!vecchio) {
-      return [riga(cosa === 'scatola' ? 'Scatola creata' : 'Materiale creato', '', '',
+      return [riga(NOMI[cosa] + ' creato', '', '',
         CAMPI[cosa].filter(function (c) { return valore(nuovo[c[0]]); }).map(function (c) { return c[1] + ': ' + valore(nuovo[c[0]]); }).join(' · '))];
     }
     return CAMPI[cosa].filter(function (c) { return valore(vecchio[c[0]]) !== valore(nuovo[c[0]]); })
-      .map(function (c) { return riga(cosa === 'scatola' ? 'Scatola modificata' : 'Materiale modificato', c[1], valore(vecchio[c[0]]), valore(nuovo[c[0]])); });
+      .map(function (c) { return riga(NOMI[cosa] + ' modificato', c[1], valore(vecchio[c[0]]), valore(nuovo[c[0]])); });
   }
 
-  return { TIPI: TIPI, modifiche: modifiche, numero: numero, testo: testo, descrivi: descrivi, annullabile: annullabile, stato: stato, registra: registra, annulla: annulla, opAnnullo: opAnnullo, scatola: scatola, articolo: articolo };
+  return { TIPI: TIPI, modifiche: modifiche, numero: numero, testo: testo, descrivi: descrivi, annullabile: annullabile, stato: stato, registra: registra, annulla: annulla, opAnnullo: opAnnullo, CONTENITORI: CONTENITORI, haEtichetta: haEtichetta, luogo: luogo, scatola: scatola, articolo: articolo };
 })();
