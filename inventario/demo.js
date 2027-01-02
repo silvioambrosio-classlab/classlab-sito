@@ -7,9 +7,11 @@ window.InventarioDemo = (function () {
   var L = InvLogica, IO = 'utente.prova@classlab.it';
   var luoghi = [{ codice: 'L01', nome: 'Laboratorio' }, { codice: 'L02', nome: 'Magazzino' }];
   var scatole = [
-    { codice: 'S01', nome: 'Plastica da laboratorio', posizione: 'Parete nord', luogo: 'L01', tipo: 'Scatola' },
-    { codice: 'S02', nome: 'Mobile microscopia', posizione: 'Banco centrale', luogo: 'L01', tipo: 'Mobile' },
-    { codice: 'S03', nome: 'Protezione e pulizia', posizione: '', luogo: 'L02', tipo: 'Scatola' }
+    { codice: 'Z01', nome: 'Parete nord', area: '', luogo: 'L01', tipo: 'Zona' },
+    { codice: 'M01', nome: 'Mobile microscopia', area: '', luogo: 'L01', tipo: 'Mobile' },
+    { codice: 'S01', nome: 'Plastica da laboratorio', area: 'Z01', luogo: 'L01', tipo: 'Scatola' },
+    { codice: 'S02', nome: 'Vetrini e coloranti', area: 'M01', luogo: 'L01', tipo: 'Scatola' },
+    { codice: 'S03', nome: 'Protezione e pulizia', area: '', luogo: 'L02', tipo: 'Scatola' }
   ];
   var articoli = [
     ['A0001', 'S01', 'Eppendorf', 'pezzi', 240, 100], ['A0002', 'S01', 'Pipette Pasteur', 'pezzi', 62, 80],
@@ -53,9 +55,10 @@ window.InventarioDemo = (function () {
       annota(L.modifiche('luogo', v, n));
       if (v) Object.assign(v, n); else luoghi.push(n); return tutto(); }); },
     salvaScatola: function (s) { return risposta(function () {
-      var n = L.scatola(scatole, luoghi, s), v = scatole.filter(function (x) { return x.codice === n.codice; })[0];
+      var n = L.scatola(scatole, luoghi, s, articoli), v = scatole.filter(function (x) { return x.codice === n.codice; })[0];
       annota(L.modifiche('scatola', v, n));
-      if (v) Object.assign(v, n); else scatole.push(n); return tutto(); }); },
+      if (v) Object.assign(v, n); else scatole.push(n);
+      scatole.forEach(function (x) { if (x.area === n.codice) x.luogo = n.luogo; }); return tutto(); }); },
     salvaArticolo: function (a) { return risposta(function () {
       var n = L.articolo(articoli, scatole, a), v = articoli.filter(function (x) { return x.id === n.id; })[0];
       annota(L.modifiche('articolo', v, n));
