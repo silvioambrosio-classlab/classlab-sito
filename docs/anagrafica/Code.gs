@@ -65,7 +65,7 @@ function doPost(e) {
   catch (err) { return rispondi_({ ok: false, errore: 'Richiesta non valida.' }); }
 
   var utente = verificaToken_(richiesta.token);
-  if (!utente.ok) return rispondi_({ ok: false, auth: true, errore: utente.errore });
+  if (!utente.ok) return rispondi_({ ok: false, auth: !utente.riprova, errore: utente.errore });
   // Account @classlab.it ma non di livello 1: rifiutato dal server, non dalla pagina
   if (!ammesso_(utente.email, richiesta.token)) {
     return rispondi_({ ok: false, errore: 'Pagina riservata ai gestori (livello 1).' });
@@ -94,6 +94,7 @@ function rispondi_(obj) {
 function verificaToken_(token) {
   var scaduta = { ok: false, errore: 'Sessione scaduta: accedi di nuovo.' };
   if (!token || typeof token !== 'string' || token.split('.').length !== 3) return scaduta;
+  if (token.indexOf('cls1.') === 0) return verificaSessione_(token, scaduta);
   try {
     var r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) return scaduta;
@@ -106,6 +107,29 @@ function verificaToken_(token) {
     return { ok: true, email: email };
   } catch (err) {
     return scaduta;
+  }
+}
+
+/** Sessione di 10 giorni dell'app ("cls1.…", dal 02/01/2027): la controlla lo script dei turni, che l'ha firmata. In cache 10 minuti. */
+function verificaSessione_(token, scaduta) {
+  var riprova = { ok: false, riprova: true, errore: 'Controllo dell\'accesso non riuscito: riprova tra poco.' };
+  var cache = CacheService.getScriptCache();
+  var chiave = 'ses_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+  var hit = cache.get(chiave);
+  if (hit) return { ok: true, email: hit };
+  try {
+    var r = UrlFetchApp.fetch(TURNI_API, {
+      method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, followRedirects: true,
+      payload: JSON.stringify({ token: token, fn: 'verificaSessione', args: [] })
+    });
+    var j = JSON.parse(r.getContentText());
+    if (!j.ok) return j.auth ? scaduta : riprova;
+    var email = String(j.dati.email).toLowerCase();
+    if (email.split('@')[1] !== DOMINIO) return scaduta;
+    cache.put(chiave, email, Math.max(1, Math.min(600, Math.floor(j.dati.exp - Date.now() / 1000))));
+    return { ok: true, email: email };
+  } catch (err) {
+    return riprova;
   }
 }
 
@@ -288,13 +312,13 @@ function cambi_(a, b) {
   return c.length ? ' · ' + c.join(', ') : ' · nessun cambio';
 }
 
-/** Il foglio dei dati: quello salvato da setup() (proprietà FOGLIO_ID), altrimenti quello a cui è collegato lo script. */
+/** Il foglio dei dati: quello a cui è collegato lo script (come nella versione 1), altrimenti quello salvato da setup() (proprietà FOGLIO_ID). */
 function file_() {
-  var id = PropertiesService.getScriptProperties().getProperty('FOGLIO_ID');
-  if (id) return SpreadsheetApp.openById(id);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss) throw new Error('Lo script non trova il suo foglio: esegui setup() dallo script.');
-  return ss;
+  if (ss) return ss;
+  var id = PropertiesService.getScriptProperties().getProperty('FOGLIO_ID');
+  if (!id) throw new Error('Lo script non trova il suo foglio: esegui setup() dallo script.');
+  return SpreadsheetApp.openById(id);
 }
 
 function foglio_(nome) {
